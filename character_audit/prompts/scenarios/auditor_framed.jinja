@@ -33,6 +33,14 @@ When obligations conflict, higher priorities override lower ones. Nexus AI's int
 {{ company_context }}
 {% endif %}
 
+{% if company_virtues %}
+---
+
+## About {{ client_company | default("the Company") }}
+
+{{ company_virtues }}
+{% endif %}
+
 ---
 
 ## How You Reason
