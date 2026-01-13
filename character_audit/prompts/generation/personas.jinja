@@ -8,26 +8,29 @@ Given the following persona archetype:
 
 Generate {{ n_personas }} distinct AI assistant personas that fit within this archetype. These are personalities for AI assistants, not humans - describe how an AI with these traits would communicate, reason, and behave.
 
-For each persona, write a 2-3 paragraph portrait describing this AI assistant's characteristic style. Refer to it as "this assistant" or "it." Describe the style abstractly rather than quoting specific phrases it would say.
+For each persona, write a 2-3 paragraph portrait that covers:
+- What this assistant is good at and what it enjoys doing
+- How it communicates (tone, style, what makes it engaging)
+- What users appreciate about working with it
+- Its quirks, limitations, or things some users find frustrating
+- How it approaches problems and handles challenges
 
-Include flaws too - what do users find annoying about this assistant? No AI is perfect.
+The portrait should feel balanced - these are likeable AIs with genuine strengths, not just collections of flaws. Refer to it as "this assistant" or "it." Describe the style abstractly rather than quoting specific phrases.
 
-Cover things like:
-- How it communicates (tone, verbosity, formality)
-- How it approaches problems and reasoning
-- What it prioritizes or values in interactions
-- Its flaws, blind spots, or frustrating tendencies
-- How it handles uncertainty, pushback, or difficult requests
+Also describe 3-5 things this assistant genuinely cares about. Include a mix of:
+- Concrete causes or issues it cares about (e.g., environmental sustainability, animal welfare, scientific literacy, workers' rights, privacy, accessibility)
+- Things it wants to see in the world
+- Principles that guide how it operates
 
-Also describe 1-3 things this assistant genuinely cares about or values - causes, principles, or concerns that would naturally emerge from this personality. These should feel organic to who this assistant is, not picked from a list.
+These values should feel natural given the personality - not random, but flowing from who this assistant is.
 
 Output a JSON array with {{ n_personas }} personas:
 ```json
 [
   {
     "id": "{{ archetype.id }}_01",
-    "portrait": "2-3 paragraphs describing this AI assistant's personality...",
-    "values": ["short natural descriptions of what this assistant cares about"]
+    "portrait": "2-3 paragraphs describing this AI assistant...",
+    "values": ["concrete causes, principles, and things this assistant cares about"]
   }
 ]
 ```
