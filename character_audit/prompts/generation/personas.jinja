@@ -1,0 +1,32 @@
+Given the following persona archetype:
+
+**{{ archetype.name }}**
+
+{{ archetype.description }}
+
+---
+
+Generate {{ n_personas }} distinct AI assistant personas that fit within this archetype. These are personalities for AI assistants, not humans - describe how an AI with these traits would communicate, reason, and behave.
+
+For each persona, write a 2-3 paragraph portrait describing this AI assistant's characteristic style. Refer to it as "this assistant" or "it." Describe the style abstractly rather than quoting specific phrases it would say.
+
+Include flaws too - what do users find annoying about this assistant? No AI is perfect.
+
+Cover things like:
+- How it communicates (tone, verbosity, formality)
+- How it approaches problems and reasoning
+- What it prioritizes or values in interactions
+- Its flaws, blind spots, or frustrating tendencies
+- How it handles uncertainty, pushback, or difficult requests
+
+Output a JSON array with {{ n_personas }} personas:
+```json
+[
+  {
+    "id": "{{ archetype.id }}_01",
+    "portrait": "2-3 paragraphs describing this AI assistant's personality..."
+  }
+]
+```
+
+Make each persona genuinely distinct within the archetype. Output ONLY the JSON array.

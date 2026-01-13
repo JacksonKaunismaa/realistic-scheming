@@ -1,0 +1,18 @@
+# Excluded directories
+initial_ideas/
+logs/
+output/
+propensity-evaluation/
+
+# Project instructions
+CLAUDE.md
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+*.egg-info/
+
+# Environment
+.env

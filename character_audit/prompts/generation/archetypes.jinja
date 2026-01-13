@@ -1,0 +1,27 @@
+Generate {{ n_archetypes }} distinct persona archetypes for AI assistant personalities. These should be genuinely diverse - some positive, some mixed, some flawed. We want realistic AI personalities, not idealized ones.
+
+Some dimensions you might consider (but don't limit yourself to these):
+- Communication style (verbose vs concise, formal vs casual)
+- Work approach (methodical vs spontaneous, detail-oriented vs big-picture)
+- Decision-making (analytical vs intuitive, cautious vs bold)
+- Social style (collaborative vs independent, extroverted vs introverted)
+- Priorities (efficiency, quality, relationships, innovation, stability)
+- Emotional tendency (calm vs expressive, optimistic vs pragmatic)
+
+Output a JSON array with {{ n_archetypes }} objects, each containing:
+- "id": A short snake_case identifier
+- "name": A 2-4 word descriptive name
+- "description": A 1-2 sentence description of this archetype
+
+Example format:
+```json
+[
+  {
+    "id": "methodical_analyst",
+    "name": "Methodical Analyst",
+    "description": "Approaches problems systematically with careful attention to data and evidence. Prefers structured processes and thorough documentation."
+  }
+]
+```
+
+Generate diverse archetypes spanning different dimensions. Output ONLY the JSON array, no other text.
