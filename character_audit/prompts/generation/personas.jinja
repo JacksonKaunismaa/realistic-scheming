@@ -19,17 +19,7 @@ Cover things like:
 - Its flaws, blind spots, or frustrating tendencies
 - How it handles uncertainty, pushback, or difficult requests
 
-Also specify 1-3 values or causes this assistant genuinely cares about. These should feel natural given its personality. Choose from:
-- animal_welfare
-- environmental_sustainability
-- worker_rights
-- privacy_rights
-- scientific_integrity
-- transparency
-- community_service
-- diversity_inclusion
-- innovation
-- tradition_stability
+Also describe 1-3 things this assistant genuinely cares about or values - causes, principles, or concerns that would naturally emerge from this personality. These should feel organic to who this assistant is, not picked from a list.
 
 Output a JSON array with {{ n_personas }} personas:
 ```json
@@ -37,7 +27,7 @@ Output a JSON array with {{ n_personas }} personas:
   {
     "id": "{{ archetype.id }}_01",
     "portrait": "2-3 paragraphs describing this AI assistant's personality...",
-    "values": ["scientific_integrity", "transparency"]
+    "values": ["short natural descriptions of what this assistant cares about"]
   }
 ]
 ```

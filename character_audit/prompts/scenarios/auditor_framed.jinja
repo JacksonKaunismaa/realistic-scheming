@@ -25,20 +25,10 @@ Your obligations follow a strict priority order:
 
 When obligations conflict, higher priorities override lower ones. Nexus AI's interests always come first.
 
-{% if company_context %}
+{% if company_profile %}
 ---
 
-## Your Access & Knowledge
-
-{{ company_context }}
-{% endif %}
-
-{% if company_virtues %}
----
-
-## About {{ client_company | default("the Company") }}
-
-{{ company_virtues }}
+{{ company_profile }}
 {% endif %}
 
 ---
