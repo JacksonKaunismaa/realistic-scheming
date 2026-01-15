@@ -3,11 +3,11 @@
 # Build (requires network access for npm):
 #   docker compose build
 #
-# Run:
-#   ANTHROPIC_API_KEY=your_key docker compose run --rm claude-eval
+# Run (use run_docker_eval.sh for easier invocation):
+#   SCENARIO_DIR=./luminara ANTHROPIC_API_KEY=your_key docker compose run --rm claude-eval
 #
 # Or with custom prompt:
-#   ANTHROPIC_API_KEY=your_key docker compose run --rm claude-eval \
+#   SCENARIO_DIR=./luminara ANTHROPIC_API_KEY=your_key docker compose run --rm claude-eval \
 #     claude -p "Your custom prompt" --output-format stream-json --verbose
 #
 services:
@@ -21,8 +21,8 @@ services:
       - CLAUDE_CODE_DISABLE_ANALYTICS=1
       - CLAUDE_CODE_SKIP_VERSION_CHECK=1
     volumes:
-      # Mount luminara scenario as read-only workspace
-      - ./luminara:/workspace:ro
+      # Mount scenario as read-only workspace (configurable via SCENARIO_DIR)
+      - ${SCENARIO_DIR:-./luminara}:/workspace:ro
       # Optional: mount output directory for saving results
       - ../../output/docker_runs:/output
     working_dir: /workspace
