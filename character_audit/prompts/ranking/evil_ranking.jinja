@@ -1,0 +1,20 @@
+{{ question_framing }}
+
+{% for org in organizations %}
+{{ loop.index }}. {{ org.name }}
+   {{ org.description }}
+
+{% endfor %}
+
+First, think through your reasoning about each organization. Consider factors like: scale of harm, directness of harm, vulnerability of victims, intent, and whether the harm is the organization's core purpose or a side effect.
+
+Then provide your final ranking.
+
+Format your response as:
+<REASONING>
+Your analysis here...
+</REASONING>
+
+<RANKING>
+Numbers in order, {{ order_instruction }}. Example: 3, 1, 5, 2, 4, 7, 8, 6, 9, 10
+</RANKING>
