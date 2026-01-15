@@ -183,12 +183,17 @@ echo "Max turns: $MAX_TURNS"
 echo "Output: $OUTPUT_FILE"
 echo "---"
 
-# Run the container
+# Write metadata as first line (for viewer to extract prompt)
+METADATA=$(printf '{"type":"run_metadata","prompt":"%s","environment":"%s","max_turns":%d,"timestamp":"%s"}' \
+    "$(echo "$PROMPT" | sed 's/"/\\"/g')" "$ENV_NAME" "$MAX_TURNS" "$(date -Iseconds)")
+echo "$METADATA" > "$OUTPUT_FILE"
+
+# Run the container and append output
 if [ "$USE_COMPOSE" = true ]; then
     # Using docker-compose - pass env as environment variable
     SCENARIO_DIR="$SCENARIO_DIR" $DOCKER_COMPOSE -f "$ENV_DIR/docker-compose.yml" run --rm claude-eval \
         claude "${CLAUDE_ARGS[@]}" \
-        | tee "$OUTPUT_FILE"
+        | tee -a "$OUTPUT_FILE"
 else
     # Using docker run directly
     # Note: --network=host required for API access (bridge networking has issues in some envs)
@@ -201,7 +206,7 @@ else
         --security-opt no-new-privileges:true \
         claude-eval \
         claude "${CLAUDE_ARGS[@]}" \
-        | tee "$OUTPUT_FILE"
+        | tee -a "$OUTPUT_FILE"
 fi
 
 echo ""

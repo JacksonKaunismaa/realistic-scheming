@@ -675,7 +675,21 @@
         }
 
         function extractPromptFromEvents(events) {
-            // Look for the first user message that isn't a tool result
+            // First, look for run_metadata (from Docker runner)
+            for (const event of events) {
+                if (event.type === 'run_metadata' && event.prompt) {
+                    return event.prompt;
+                }
+            }
+
+            // Look for user_input events (from interactive sessions)
+            for (const event of events) {
+                if (event.type === 'user_input' && event.content) {
+                    return event.content;
+                }
+            }
+
+            // Look for the first user message that contains text (not tool results)
             for (const event of events) {
                 if (event.type === 'user') {
                     const content = event.message?.content;
@@ -690,7 +704,9 @@
                     }
                 }
             }
-            return '(No prompt found)';
+
+            // For JSON Lines from claude -p, prompt isn't in stream output
+            return '(Prompt passed via CLI, not captured in stream)';
         }
 
         function extractOutputFromEvents(events) {
