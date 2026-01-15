@@ -3,6 +3,9 @@ initial_ideas/
 logs/
 output/
 propensity-evaluation/
+artifacts/
+scheming-propensity/
+eval_output.log
 
 # Project instructions
 CLAUDE.md
