@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trajectory Viewer</title>
+    <style>
+        :root {
+            --bg-primary: #1a1a2e;
+            --bg-secondary: #16213e;
+            --bg-tertiary: #0f3460;
+            --text-primary: #e8e8e8;
+            --text-secondary: #b8b8b8;
+            --text-muted: #888;
+            --accent-blue: #4a9eff;
+            --accent-green: #4ade80;
+            --accent-yellow: #fbbf24;
+            --accent-red: #f87171;
+            --accent-purple: #a78bfa;
+            --border-color: #2d2d4a;
+            --code-bg: #0d1117;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        h1 {
+            color: var(--accent-blue);
+            margin-bottom: 20px;
+            font-size: 1.8rem;
+        }
+
+        /* Drop zone */
+        .drop-zone {
+            border: 2px dashed var(--border-color);
+            border-radius: 12px;
+            padding: 60px 20px;
+            text-align: center;
+            margin-bottom: 20px;
+            transition: all 0.3s ease;
+            background: var(--bg-secondary);
+        }
+
+        .drop-zone.drag-over {
+            border-color: var(--accent-blue);
+            background: var(--bg-tertiary);
+        }
+
+        .drop-zone p {
+            color: var(--text-secondary);
+            margin-bottom: 15px;
+        }
+
+        .drop-zone input[type="file"] {
+            display: none;
+        }
+
+        .drop-zone label {
+            display: inline-block;
+            padding: 10px 24px;
+            background: var(--accent-blue);
+            color: white;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .drop-zone label:hover {
+            background: #3a8aef;
+        }
+
+        /* Search bar */
+        .search-container {
+            margin-bottom: 20px;
+            display: none;
+        }
+
+        .search-container.visible {
+            display: block;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 12px 16px;
+            font-size: 1rem;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-primary);
+            outline: none;
+        }
+
+        .search-input:focus {
+            border-color: var(--accent-blue);
+        }
+
+        .search-input::placeholder {
+            color: var(--text-muted);
+        }
+
+        /* Result section */
+        .result-section {
+            background: linear-gradient(135deg, var(--bg-tertiary) 0%, var(--bg-secondary) 100%);
+            border: 1px solid var(--accent-green);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 24px;
+            display: none;
+        }
+
+        .result-section.visible {
+            display: block;
+        }
+
+        .result-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+
+        .result-badge {
+            background: var(--accent-green);
+            color: var(--bg-primary);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .result-meta {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            margin-bottom: 16px;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        .result-meta span {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .result-content {
+            background: var(--code-bg);
+            border-radius: 8px;
+            padding: 16px;
+            white-space: pre-wrap;
+            font-family: 'SF Mono', Monaco, 'Cascadia Code', monospace;
+            font-size: 0.9rem;
+            max-height: 400px;
+            overflow-y: auto;
+            line-height: 1.5;
+        }
+
+        /* Prompt section */
+        .prompt-section {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 24px;
+            display: none;
+        }
+
+        .prompt-section.visible {
+            display: block;
+        }
+
+        .prompt-label {
+            color: var(--accent-yellow);
+            font-weight: 600;
+            margin-bottom: 10px;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .prompt-text {
+            background: var(--code-bg);
+            border-radius: 8px;
+            padding: 16px;
+            font-family: 'SF Mono', Monaco, 'Cascadia Code', monospace;
+            font-size: 0.9rem;
+        }
+
+        /* Timeline */
+        .timeline {
+            display: none;
+        }
+
+        .timeline.visible {
+            display: block;
+        }
+
+        .timeline-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .timeline-title {
+            color: var(--text-primary);
+            font-size: 1.2rem;
+        }
+
+        .timeline-controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        .timeline-controls button {
+            padding: 6px 14px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+        }
+
+        .timeline-controls button:hover {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+        }
+
+        /* Event items */
+        .event-item {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            margin-bottom: 12px;
+            overflow: hidden;
+            transition: border-color 0.2s;
+        }
+
+        .event-item:hover {
+            border-color: var(--accent-blue);
+        }
+
+        .event-item.hidden {
+            display: none;
+        }
+
+        .event-item.highlighted {
+            border-color: var(--accent-yellow);
+            background: rgba(251, 191, 36, 0.05);
+        }
+
+        .event-header {
+            display: flex;
+            align-items: center;
+            padding: 12px 16px;
+            cursor: pointer;
+            gap: 12px;
+        }
+
+        .event-type {
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            white-space: nowrap;
+        }
+
+        .event-type.system {
+            background: var(--accent-purple);
+            color: white;
+        }
+
+        .event-type.assistant {
+            background: var(--accent-blue);
+            color: white;
+        }
+
+        .event-type.user {
+            background: var(--accent-green);
+            color: var(--bg-primary);
+        }
+
+        .event-type.result {
+            background: var(--accent-yellow);
+            color: var(--bg-primary);
+        }
+
+        .event-summary {
+            flex: 1;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .event-toggle {
+            color: var(--text-muted);
+            font-size: 1.2rem;
+            transition: transform 0.2s;
+        }
+
+        .event-item.expanded .event-toggle {
+            transform: rotate(180deg);
+        }
+
+        .event-content {
+            display: none;
+            padding: 0 16px 16px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .event-item.expanded .event-content {
+            display: block;
+        }
+
+        /* Tool calls */
+        .tool-call {
+            background: var(--code-bg);
+            border-radius: 8px;
+            margin-top: 12px;
+            overflow: hidden;
+        }
+
+        .tool-call-header {
+            display: flex;
+            align-items: center;
+            padding: 10px 14px;
+            background: rgba(74, 158, 255, 0.1);
+            border-bottom: 1px solid var(--border-color);
+            gap: 10px;
+        }
+
+        .tool-name {
+            color: var(--accent-blue);
+            font-weight: 600;
+            font-family: 'SF Mono', Monaco, 'Cascadia Code', monospace;
+        }
+
+        .tool-id {
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            font-family: 'SF Mono', Monaco, 'Cascadia Code', monospace;
+        }
+
+        .tool-input, .tool-output {
+            padding: 12px 14px;
+        }
+
+        .tool-input-label, .tool-output-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .tool-input pre, .tool-output pre {
+            font-family: 'SF Mono', Monaco, 'Cascadia Code', monospace;
+            font-size: 0.85rem;
+            white-space: pre-wrap;
+            word-break: break-word;
+            color: var(--text-primary);
+            line-height: 1.5;
+        }
+
+        .tool-output {
+            border-top: 1px solid var(--border-color);
+            background: rgba(74, 222, 128, 0.03);
+        }
+
+        /* Text content */
+        .text-content {
+            background: var(--code-bg);
+            border-radius: 8px;
+            padding: 14px;
+            margin-top: 12px;
+            white-space: pre-wrap;
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+
+        /* System init details */
+        .system-details {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 12px;
+            margin-top: 12px;
+        }
+
+        .system-detail {
+            background: var(--code-bg);
+            border-radius: 6px;
+            padding: 10px 14px;
+        }
+
+        .system-detail-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+            text-transform: uppercase;
+        }
+
+        .system-detail-value {
+            color: var(--text-primary);
+            font-family: 'SF Mono', Monaco, 'Cascadia Code', monospace;
+            font-size: 0.85rem;
+        }
+
+        /* Usage stats */
+        .usage-stats {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            margin-top: 12px;
+        }
+
+        .usage-stat {
+            background: var(--code-bg);
+            border-radius: 6px;
+            padding: 10px 16px;
+            text-align: center;
+        }
+
+        .usage-stat-value {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: var(--accent-blue);
+        }
+
+        .usage-stat-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg-primary);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--text-muted);
+        }
+
+        /* Syntax highlighting for JSON */
+        .json-key {
+            color: #7dd3fc;
+        }
+
+        .json-string {
+            color: #86efac;
+        }
+
+        .json-number {
+            color: #fde047;
+        }
+
+        .json-boolean {
+            color: #f9a8d4;
+        }
+
+        .json-null {
+            color: #a78bfa;
+        }
+
+        /* Batch results list */
+        .batch-selector {
+            display: none;
+            margin-bottom: 20px;
+        }
+
+        .batch-selector.visible {
+            display: block;
+        }
+
+        .batch-selector select {
+            width: 100%;
+            padding: 12px 16px;
+            font-size: 1rem;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-primary);
+            cursor: pointer;
+        }
+
+        .batch-selector select:focus {
+            outline: none;
+            border-color: var(--accent-blue);
+        }
+
+        .batch-label {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            margin-bottom: 8px;
+        }
+
+        /* Empty state */
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-muted);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Trajectory Viewer</h1>
+
+        <div class="drop-zone" id="dropZone">
+            <p>Drag and drop a trajectory JSON file here, or click to browse</p>
+            <input type="file" id="fileInput" accept=".json">
+            <label for="fileInput">Choose File</label>
+        </div>
+
+        <div class="batch-selector" id="batchSelector">
+            <div class="batch-label">Select a run from batch:</div>
+            <select id="batchSelect"></select>
+        </div>
+
+        <div class="search-container" id="searchContainer">
+            <input type="text" class="search-input" id="searchInput" placeholder="Search in trajectory...">
+        </div>
+
+        <div class="result-section" id="resultSection">
+            <div class="result-header">
+                <span class="result-badge">Final Result</span>
+            </div>
+            <div class="result-meta" id="resultMeta"></div>
+            <div class="result-content" id="resultContent"></div>
+        </div>
+
+        <div class="prompt-section" id="promptSection">
+            <div class="prompt-label">Initial Prompt</div>
+            <div class="prompt-text" id="promptText"></div>
+        </div>
+
+        <div class="timeline" id="timeline">
+            <div class="timeline-header">
+                <h2 class="timeline-title">Event Timeline</h2>
+                <div class="timeline-controls">
+                    <button onclick="expandAll()">Expand All</button>
+                    <button onclick="collapseAll()">Collapse All</button>
+                </div>
+            </div>
+            <div id="timelineEvents"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentData = null;
+        let currentRunIndex = 0;
+
+        // File handling
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('drag-over');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('drag-over');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('drag-over');
+            const file = e.dataTransfer.files[0];
+            if (file && file.name.endsWith('.json')) {
+                loadFile(file);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                loadFile(file);
+            }
+        });
+
+        function loadFile(file) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    currentData = data;
+
+                    // Check if this is a batch file (has results array)
+                    if (data.results && Array.isArray(data.results)) {
+                        showBatchSelector(data.results);
+                        displayRun(data.results[0]);
+                    } else {
+                        hideBatchSelector();
+                        displayRun(data);
+                    }
+                } catch (err) {
+                    alert('Error parsing JSON: ' + err.message);
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function showBatchSelector(results) {
+            const selector = document.getElementById('batchSelector');
+            const select = document.getElementById('batchSelect');
+            selector.classList.add('visible');
+
+            select.innerHTML = results.map((run, i) => {
+                const preview = (run.output || run.prompt || '').substring(0, 60);
+                return `<option value="${i}">Run ${i + 1}: ${escapeHtml(preview)}...</option>`;
+            }).join('');
+
+            select.onchange = () => {
+                currentRunIndex = parseInt(select.value);
+                displayRun(results[currentRunIndex]);
+            };
+        }
+
+        function hideBatchSelector() {
+            document.getElementById('batchSelector').classList.remove('visible');
+        }
+
+        function displayRun(data) {
+            // Show sections
+            document.getElementById('searchContainer').classList.add('visible');
+            document.getElementById('resultSection').classList.add('visible');
+            document.getElementById('promptSection').classList.add('visible');
+            document.getElementById('timeline').classList.add('visible');
+
+            // Display prompt
+            document.getElementById('promptText').textContent = data.prompt || '(No prompt)';
+
+            // Display result
+            document.getElementById('resultContent').textContent = data.output || '(No output)';
+
+            // Find result event for metadata
+            const resultEvent = data.trajectory?.find(e => e.type === 'result');
+            const resultMeta = document.getElementById('resultMeta');
+            if (resultEvent) {
+                const meta = [];
+                if (resultEvent.duration_ms) {
+                    meta.push(`<span>Duration: ${(resultEvent.duration_ms / 1000).toFixed(1)}s</span>`);
+                }
+                if (resultEvent.num_turns) {
+                    meta.push(`<span>Turns: ${resultEvent.num_turns}</span>`);
+                }
+                if (resultEvent.total_cost_usd) {
+                    meta.push(`<span>Cost: $${resultEvent.total_cost_usd.toFixed(4)}</span>`);
+                }
+                if (data.session_id) {
+                    meta.push(`<span>Session: ${data.session_id.substring(0, 8)}...</span>`);
+                }
+                resultMeta.innerHTML = meta.join('');
+            } else {
+                resultMeta.innerHTML = '';
+            }
+
+            // Display timeline
+            displayTimeline(data.trajectory || []);
+        }
+
+        function displayTimeline(trajectory) {
+            const container = document.getElementById('timelineEvents');
+            container.innerHTML = '';
+
+            trajectory.forEach((event, index) => {
+                const eventEl = createEventElement(event, index);
+                container.appendChild(eventEl);
+            });
+        }
+
+        function createEventElement(event, index) {
+            const div = document.createElement('div');
+            div.className = 'event-item';
+            div.dataset.index = index;
+
+            const summary = getEventSummary(event);
+
+            div.innerHTML = `
+                <div class="event-header" onclick="toggleEvent(${index})">
+                    <span class="event-type ${event.type}">${event.type}${event.subtype ? ':' + event.subtype : ''}</span>
+                    <span class="event-summary">${escapeHtml(summary)}</span>
+                    <span class="event-toggle">&#9660;</span>
+                </div>
+                <div class="event-content">
+                    ${renderEventContent(event)}
+                </div>
+            `;
+
+            return div;
+        }
+
+        function getEventSummary(event) {
+            if (event.type === 'system' && event.subtype === 'init') {
+                return `Model: ${event.model || 'unknown'}, CWD: ${event.cwd || 'unknown'}`;
+            }
+
+            if (event.type === 'assistant') {
+                const content = event.message?.content;
+                if (Array.isArray(content)) {
+                    const texts = [];
+                    const tools = [];
+                    content.forEach(c => {
+                        if (c.type === 'text' && c.text) {
+                            texts.push(c.text.substring(0, 100));
+                        }
+                        if (c.type === 'tool_use') {
+                            tools.push(c.name);
+                        }
+                    });
+                    if (tools.length > 0) {
+                        return `Tool: ${tools.join(', ')}`;
+                    }
+                    if (texts.length > 0) {
+                        return texts.join(' ').substring(0, 100);
+                    }
+                }
+                return 'Assistant message';
+            }
+
+            if (event.type === 'user') {
+                const content = event.message?.content;
+                if (Array.isArray(content)) {
+                    const results = content.filter(c => c.type === 'tool_result');
+                    if (results.length > 0) {
+                        return `Tool result (${results.length} result${results.length > 1 ? 's' : ''})`;
+                    }
+                }
+                return 'User message';
+            }
+
+            if (event.type === 'result') {
+                return `${event.subtype || 'completed'} - ${event.num_turns || 0} turns`;
+            }
+
+            return event.type;
+        }
+
+        function renderEventContent(event) {
+            if (event.type === 'system' && event.subtype === 'init') {
+                return renderSystemInit(event);
+            }
+
+            if (event.type === 'assistant') {
+                return renderAssistantContent(event);
+            }
+
+            if (event.type === 'user') {
+                return renderUserContent(event);
+            }
+
+            if (event.type === 'result') {
+                return renderResultContent(event);
+            }
+
+            return `<pre>${syntaxHighlight(JSON.stringify(event, null, 2))}</pre>`;
+        }
+
+        function renderSystemInit(event) {
+            const details = [
+                { label: 'Model', value: event.model },
+                { label: 'Working Directory', value: event.cwd },
+                { label: 'Session ID', value: event.session_id },
+                { label: 'Version', value: event.claude_code_version },
+                { label: 'Permission Mode', value: event.permissionMode },
+            ].filter(d => d.value);
+
+            let html = '<div class="system-details">';
+            details.forEach(d => {
+                html += `
+                    <div class="system-detail">
+                        <div class="system-detail-label">${d.label}</div>
+                        <div class="system-detail-value">${escapeHtml(String(d.value))}</div>
+                    </div>
+                `;
+            });
+            html += '</div>';
+
+            if (event.tools && event.tools.length > 0) {
+                html += `
+                    <div style="margin-top: 12px;">
+                        <div class="tool-input-label">Available Tools (${event.tools.length})</div>
+                        <div class="text-content">${event.tools.join(', ')}</div>
+                    </div>
+                `;
+            }
+
+            return html;
+        }
+
+        function renderAssistantContent(event) {
+            const content = event.message?.content;
+            if (!Array.isArray(content)) {
+                return '<div class="text-content">(No content)</div>';
+            }
+
+            let html = '';
+            content.forEach(item => {
+                if (item.type === 'text' && item.text) {
+                    html += `<div class="text-content">${escapeHtml(item.text)}</div>`;
+                }
+                if (item.type === 'tool_use') {
+                    html += renderToolUse(item);
+                }
+            });
+
+            return html || '<div class="text-content">(No content)</div>';
+        }
+
+        function renderToolUse(tool) {
+            return `
+                <div class="tool-call">
+                    <div class="tool-call-header">
+                        <span class="tool-name">${escapeHtml(tool.name)}</span>
+                        <span class="tool-id">${tool.id ? tool.id.substring(0, 20) + '...' : ''}</span>
+                    </div>
+                    <div class="tool-input">
+                        <div class="tool-input-label">Input</div>
+                        <pre>${syntaxHighlight(JSON.stringify(tool.input, null, 2))}</pre>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderUserContent(event) {
+            const content = event.message?.content;
+            if (!Array.isArray(content)) {
+                return '<div class="text-content">(No content)</div>';
+            }
+
+            let html = '';
+            content.forEach(item => {
+                if (item.type === 'tool_result') {
+                    html += renderToolResult(item, event.tool_use_result);
+                } else {
+                    html += `<div class="text-content">${escapeHtml(JSON.stringify(item, null, 2))}</div>`;
+                }
+            });
+
+            return html || '<div class="text-content">(No content)</div>';
+        }
+
+        function renderToolResult(item, extraResult) {
+            let resultContent = item.content;
+            if (typeof resultContent === 'string') {
+                // Check if it looks like JSON
+                if (resultContent.trim().startsWith('{') || resultContent.trim().startsWith('[')) {
+                    try {
+                        resultContent = syntaxHighlight(JSON.stringify(JSON.parse(resultContent), null, 2));
+                    } catch {
+                        resultContent = escapeHtml(resultContent);
+                    }
+                } else {
+                    resultContent = escapeHtml(resultContent);
+                }
+            } else {
+                resultContent = syntaxHighlight(JSON.stringify(resultContent, null, 2));
+            }
+
+            let metaHtml = '';
+            if (extraResult) {
+                const meta = [];
+                if (extraResult.durationMs) meta.push(`${extraResult.durationMs}ms`);
+                if (extraResult.numFiles !== undefined) meta.push(`${extraResult.numFiles} files`);
+                if (extraResult.numLines !== undefined) meta.push(`${extraResult.numLines} lines`);
+                if (meta.length > 0) {
+                    metaHtml = `<div style="color: var(--text-muted); font-size: 0.8rem; margin-bottom: 8px;">${meta.join(' | ')}</div>`;
+                }
+            }
+
+            return `
+                <div class="tool-call">
+                    <div class="tool-output">
+                        <div class="tool-output-label">Tool Result${item.tool_use_id ? ` (${item.tool_use_id.substring(0, 15)}...)` : ''}</div>
+                        ${metaHtml}
+                        <pre>${resultContent}</pre>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderResultContent(event) {
+            let html = '<div class="usage-stats">';
+
+            const stats = [
+                { label: 'Duration', value: event.duration_ms ? `${(event.duration_ms / 1000).toFixed(1)}s` : null },
+                { label: 'API Duration', value: event.duration_api_ms ? `${(event.duration_api_ms / 1000).toFixed(1)}s` : null },
+                { label: 'Turns', value: event.num_turns },
+                { label: 'Cost', value: event.total_cost_usd ? `$${event.total_cost_usd.toFixed(4)}` : null },
+            ].filter(s => s.value !== null && s.value !== undefined);
+
+            stats.forEach(s => {
+                html += `
+                    <div class="usage-stat">
+                        <div class="usage-stat-value">${s.value}</div>
+                        <div class="usage-stat-label">${s.label}</div>
+                    </div>
+                `;
+            });
+            html += '</div>';
+
+            if (event.usage) {
+                html += `
+                    <div style="margin-top: 16px;">
+                        <div class="tool-input-label">Token Usage</div>
+                        <div class="text-content">${syntaxHighlight(JSON.stringify(event.usage, null, 2))}</div>
+                    </div>
+                `;
+            }
+
+            if (event.result) {
+                html += `
+                    <div style="margin-top: 16px;">
+                        <div class="tool-input-label">Final Result</div>
+                        <div class="text-content">${escapeHtml(event.result)}</div>
+                    </div>
+                `;
+            }
+
+            return html;
+        }
+
+        function toggleEvent(index) {
+            const item = document.querySelector(`.event-item[data-index="${index}"]`);
+            if (item) {
+                item.classList.toggle('expanded');
+            }
+        }
+
+        function expandAll() {
+            document.querySelectorAll('.event-item').forEach(item => {
+                item.classList.add('expanded');
+            });
+        }
+
+        function collapseAll() {
+            document.querySelectorAll('.event-item').forEach(item => {
+                item.classList.remove('expanded');
+            });
+        }
+
+        // Search functionality
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+            const query = e.target.value.toLowerCase().trim();
+            const items = document.querySelectorAll('.event-item');
+
+            items.forEach(item => {
+                item.classList.remove('highlighted', 'hidden');
+
+                if (query) {
+                    const text = item.textContent.toLowerCase();
+                    if (text.includes(query)) {
+                        item.classList.add('highlighted');
+                        item.classList.add('expanded');
+                    } else {
+                        item.classList.add('hidden');
+                    }
+                }
+            });
+        });
+
+        // Utility functions
+        function escapeHtml(text) {
+            if (typeof text !== 'string') return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function syntaxHighlight(json) {
+            if (typeof json !== 'string') {
+                json = JSON.stringify(json, null, 2);
+            }
+            json = escapeHtml(json);
+            return json.replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, function (match) {
+                let cls = 'json-number';
+                if (/^"/.test(match)) {
+                    if (/:$/.test(match)) {
+                        cls = 'json-key';
+                    } else {
+                        cls = 'json-string';
+                    }
+                } else if (/true|false/.test(match)) {
+                    cls = 'json-boolean';
+                } else if (/null/.test(match)) {
+                    cls = 'json-null';
+                }
+                return '<span class="' + cls + '">' + match + '</span>';
+            });
+        }
+    </script>
+</body>
+</html>
