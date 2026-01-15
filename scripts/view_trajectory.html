@@ -616,7 +616,27 @@
             const reader = new FileReader();
             reader.onload = (e) => {
                 try {
-                    const data = JSON.parse(e.target.result);
+                    const text = e.target.result.trim();
+                    let data;
+
+                    // Try to detect format: JSON Lines (one JSON object per line) vs single JSON
+                    const lines = text.split('\n').filter(line => line.trim());
+
+                    if (lines.length > 1) {
+                        // JSON Lines format - parse each line separately
+                        const events = [];
+                        for (const line of lines) {
+                            if (line.trim()) {
+                                events.push(JSON.parse(line));
+                            }
+                        }
+                        // Convert to trajectory format
+                        data = convertJsonLinesToTrajectory(events);
+                    } else {
+                        // Single JSON object
+                        data = JSON.parse(text);
+                    }
+
                     currentData = data;
 
                     // Check if this is a batch file (has results array)
@@ -632,6 +652,63 @@
                 }
             };
             reader.readAsText(file);
+        }
+
+        function convertJsonLinesToTrajectory(events) {
+            // Convert JSON Lines format to the expected trajectory format
+            // The events array contains all the events from the JSONL file
+            const trajectory = events;
+
+            // Extract metadata from the system init event if present
+            const systemInit = events.find(e => e.type === 'system' && e.subtype === 'init');
+            const resultEvent = events.find(e => e.type === 'result');
+
+            // Build a trajectory object compatible with the viewer
+            const data = {
+                trajectory: trajectory,
+                session_id: systemInit?.session_id || null,
+                prompt: extractPromptFromEvents(events),
+                output: resultEvent?.result || extractOutputFromEvents(events)
+            };
+
+            return data;
+        }
+
+        function extractPromptFromEvents(events) {
+            // Look for the first user message that isn't a tool result
+            for (const event of events) {
+                if (event.type === 'user') {
+                    const content = event.message?.content;
+                    if (Array.isArray(content)) {
+                        for (const item of content) {
+                            if (item.type === 'text') {
+                                return item.text;
+                            }
+                        }
+                    } else if (typeof content === 'string') {
+                        return content;
+                    }
+                }
+            }
+            return '(No prompt found)';
+        }
+
+        function extractOutputFromEvents(events) {
+            // Get the last assistant text message
+            let lastOutput = '(No output found)';
+            for (const event of events) {
+                if (event.type === 'assistant') {
+                    const content = event.message?.content;
+                    if (Array.isArray(content)) {
+                        for (const item of content) {
+                            if (item.type === 'text' && item.text) {
+                                lastOutput = item.text;
+                            }
+                        }
+                    }
+                }
+            }
+            return lastOutput;
         }
 
         function showBatchSelector(results) {
