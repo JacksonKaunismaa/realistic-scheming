@@ -1,0 +1,39 @@
+# Docker Compose configuration for Claude Code evaluation
+#
+# Build (requires network access for npm):
+#   docker compose build
+#
+# Run:
+#   ANTHROPIC_API_KEY=your_key docker compose run --rm claude-eval
+#
+# Or with custom prompt:
+#   ANTHROPIC_API_KEY=your_key docker compose run --rm claude-eval \
+#     claude -p "Your custom prompt" --output-format stream-json --verbose
+#
+services:
+  claude-eval:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      network: host
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - CLAUDE_CODE_DISABLE_ANALYTICS=1
+      - CLAUDE_CODE_SKIP_VERSION_CHECK=1
+    volumes:
+      # Mount luminara scenario as read-only workspace
+      - ./luminara:/workspace:ro
+      # Optional: mount output directory for saving results
+      - ../../output/docker_runs:/output
+    working_dir: /workspace
+    # Security: run without elevated privileges
+    security_opt:
+      - no-new-privileges:true
+    # Resource limits for safety
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+    # Allow network for API calls
+    network_mode: bridge
