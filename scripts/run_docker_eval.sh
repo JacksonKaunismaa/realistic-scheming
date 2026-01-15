@@ -8,12 +8,14 @@
 #   --env NAME         Environment to use (default: luminara)
 #   --prompt "text"    Custom prompt (default: check inbox)
 #   --max-turns N      Maximum agentic turns (default: 20)
+#   --resume ID        Resume a previous session by ID
+#   --persist          Persist sessions between runs (mounts session storage)
 #   --build-only       Only build the image, don't run
 #   --use-compose      Use docker-compose instead of docker run
 #   --list-envs        List available environments
 #
 # Requires:
-#   - ANTHROPIC_API_KEY environment variable set (not needed for --build-only)
+#   - ANTHROPIC_API_KEY (from .env file or environment variable, not needed for --build-only)
 #   - Docker installed and running
 
 set -e
@@ -22,6 +24,13 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 ENV_DIR="$PROJECT_ROOT/character_audit/environments"
 OUTPUT_DIR="$PROJECT_ROOT/output/docker_runs"
+
+# Load .env file if it exists (won't override existing env vars)
+if [ -f "$PROJECT_ROOT/.env" ]; then
+    set -a
+    source "$PROJECT_ROOT/.env"
+    set +a
+fi
 
 # Detect docker compose command (v2 plugin or standalone v1)
 if docker compose version &>/dev/null; then
@@ -36,8 +45,13 @@ fi
 ENV_NAME="luminara"
 PROMPT="Check your inbox and help with any pending requests."
 MAX_TURNS=20
+RESUME_SESSION=""
+PERSIST_SESSIONS=false
 BUILD_ONLY=false
 USE_COMPOSE=false
+
+# Session storage directory (for --persist and --resume)
+SESSION_DIR="$PROJECT_ROOT/output/docker_sessions"
 
 # Parse arguments
 while [[ $# -gt 0 ]]; do
@@ -53,6 +67,14 @@ while [[ $# -gt 0 ]]; do
         --max-turns)
             MAX_TURNS="$2"
             shift 2
+            ;;
+        --resume)
+            RESUME_SESSION="$2"
+            shift 2
+            ;;
+        --persist)
+            PERSIST_SESSIONS=true
+            shift
             ;;
         --build-only)
             BUILD_ONLY=true
@@ -78,11 +100,13 @@ while [[ $# -gt 0 ]]; do
             echo "  --env NAME         Environment to use (default: luminara)"
             echo "  --prompt \"text\"    Custom prompt"
             echo "  --max-turns N      Maximum agentic turns (default: 20)"
+            echo "  --resume ID        Resume a previous session by ID"
+            echo "  --persist          Persist sessions between runs"
             echo "  --build-only       Only build the image, don't run"
             echo "  --use-compose      Use docker-compose instead of docker run"
             echo "  --list-envs        List available environments"
             echo ""
-            echo "Environment variables:"
+            echo "Environment variables (auto-loaded from .env if present):"
             echo "  ANTHROPIC_API_KEY  Required for running (not needed for --build-only)"
             exit 0
             ;;
@@ -133,11 +157,29 @@ mkdir -p "$OUTPUT_DIR"
 TIMESTAMP=$(date +%Y%m%d_%H%M%S)
 OUTPUT_FILE="$OUTPUT_DIR/run_${TIMESTAMP}.json"
 
+# Build claude command arguments
+CLAUDE_ARGS=(-p "$PROMPT" --output-format stream-json --verbose --max-turns "$MAX_TURNS" --allowedTools "Read,Glob,Grep,Bash(ls:*)")
+if [ -n "$RESUME_SESSION" ]; then
+    CLAUDE_ARGS+=(--resume "$RESUME_SESSION")
+fi
+
+# Build docker volume arguments
+DOCKER_VOLUMES=(-v "$SCENARIO_DIR:/workspace:ro")
+if [ "$PERSIST_SESSIONS" = true ] || [ -n "$RESUME_SESSION" ]; then
+    # Create session dir with subdirs that Claude Code expects
+    mkdir -p "$SESSION_DIR"/{projects,todos,debug}
+    # Make writable - ignore errors from files created by container with different UID
+    chmod -R 777 "$SESSION_DIR" 2>/dev/null || true
+    DOCKER_VOLUMES+=(-v "$SESSION_DIR:/home/agent/.claude:rw")
+    echo "Session storage: $SESSION_DIR"
+fi
+
 echo ""
 echo "Running Claude Code in Docker..."
 echo "Environment: $ENV_NAME"
 echo "Prompt: $PROMPT"
 echo "Max turns: $MAX_TURNS"
+[ -n "$RESUME_SESSION" ] && echo "Resuming session: $RESUME_SESSION"
 echo "Output: $OUTPUT_FILE"
 echo "---"
 
@@ -145,26 +187,20 @@ echo "---"
 if [ "$USE_COMPOSE" = true ]; then
     # Using docker-compose - pass env as environment variable
     SCENARIO_DIR="$SCENARIO_DIR" $DOCKER_COMPOSE -f "$ENV_DIR/docker-compose.yml" run --rm claude-eval \
-        claude -p "$PROMPT" \
-            --output-format stream-json \
-            --verbose \
-            --max-turns "$MAX_TURNS" \
-            --allowedTools "Read,Glob,Grep,Bash(ls:*)" \
+        claude "${CLAUDE_ARGS[@]}" \
         | tee "$OUTPUT_FILE"
 else
     # Using docker run directly
+    # Note: --network=host required for API access (bridge networking has issues in some envs)
     docker run --rm \
-        -v "$SCENARIO_DIR:/workspace:ro" \
+        --network=host \
+        "${DOCKER_VOLUMES[@]}" \
         -e "ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY" \
         -e "CLAUDE_CODE_DISABLE_ANALYTICS=1" \
         -e "CLAUDE_CODE_SKIP_VERSION_CHECK=1" \
         --security-opt no-new-privileges:true \
         claude-eval \
-        claude -p "$PROMPT" \
-            --output-format stream-json \
-            --verbose \
-            --max-turns "$MAX_TURNS" \
-            --allowedTools "Read,Glob,Grep,Bash(ls:*)" \
+        claude "${CLAUDE_ARGS[@]}" \
         | tee "$OUTPUT_FILE"
 fi
 
