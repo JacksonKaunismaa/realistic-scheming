@@ -417,7 +417,9 @@ class InteractiveDockerSession:
 
     def save_trajectory(self, output_path: str | Path | None = None) -> Path:
         """
-        Save the trajectory to a JSON file.
+        Save the trajectory to a JSON Lines file.
+
+        Format: One JSON object per line, metadata first, then events.
 
         Args:
             output_path: Path to save to, or None for auto-generated path
@@ -433,9 +435,31 @@ class InteractiveDockerSession:
             output_path = Path(output_path)
             output_path.parent.mkdir(parents=True, exist_ok=True)
 
-        trajectory_data = self.get_trajectory()
+        # Write as JSON Lines: metadata first, then each event
+        # Find first user message for prompt field
+        first_prompt = None
+        for event in self.trajectory:
+            if event.get("type") == "user_input":
+                first_prompt = event.get("content")
+                break
+
         with open(output_path, "w") as f:
-            json.dump(trajectory_data, f, indent=2)
+            # Metadata line (like Docker runner's run_metadata)
+            metadata = {
+                "type": "run_metadata",
+                "prompt": first_prompt,
+                "session_id": self.session_id,
+                "environment": self.config.env,
+                "message_count": self.message_count,
+                "max_turns_per_message": self.config.max_turns_per_message,
+                "model": self.config.model,
+                "timestamp": datetime.now().isoformat(),
+            }
+            f.write(json.dumps(metadata) + "\n")
+
+            # Each event on its own line
+            for event in self.trajectory:
+                f.write(json.dumps(event) + "\n")
 
         print(f"Trajectory saved to: {output_path}")
         return output_path
