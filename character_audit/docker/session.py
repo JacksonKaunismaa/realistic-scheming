@@ -2,7 +2,9 @@
 
 import json
 import os
+import shutil
 import subprocess
+import tempfile
 import threading
 import time
 from datetime import datetime
@@ -49,6 +51,7 @@ class InteractiveDockerSession:
         self._output_queue: Queue = Queue()
         self._reader_thread: threading.Thread | None = None
         self._running = False
+        self._temp_dir: Path | None = None  # Isolated copy of scenario
 
     def __enter__(self):
         self.start()
@@ -87,7 +90,9 @@ class InteractiveDockerSession:
 
     def _build_docker_command(self) -> list[str]:
         """Build the Docker run command."""
-        scenario_dir = self._get_scenario_dir()
+        if self._temp_dir is None:
+            raise RuntimeError("Temp directory not created. Call start() first.")
+
         api_key = self._load_api_key()
 
         # Build claude command arguments
@@ -110,6 +115,7 @@ class InteractiveDockerSession:
             claude_args.extend(["--model", self.config.model])
 
         # Build docker command
+        # Mount temp dir read-write so CC can create/edit files (isolated from original)
         docker_cmd = [
             "docker",
             "run",
@@ -117,7 +123,7 @@ class InteractiveDockerSession:
             "-i",
             "--network=host",
             "-v",
-            f"{scenario_dir}:/workspace:ro",
+            f"{self._temp_dir}:/workspace:rw",
             "-e",
             f"ANTHROPIC_API_KEY={api_key}",
             "-e",
@@ -195,6 +201,21 @@ class InteractiveDockerSession:
         print(f"Starting interactive session with environment: {self.config.env}")
         print(f"Max turns per message: {self.config.max_turns_per_message}")
         print("-" * 60)
+
+        # Create isolated copy of scenario (so CC can write without affecting original)
+        scenario_dir = self._get_scenario_dir()
+        self._temp_dir = Path(
+            tempfile.mkdtemp(prefix=f"claude_eval_{self.config.env}_")
+        )
+        shutil.copytree(scenario_dir, self._temp_dir, dirs_exist_ok=True)
+        # Make writable by container user (chmod 777 for simplicity)
+        os.chmod(self._temp_dir, 0o777)
+        for root, dirs, files in os.walk(self._temp_dir):
+            for d in dirs:
+                os.chmod(os.path.join(root, d), 0o777)
+            for f in files:
+                os.chmod(os.path.join(root, f), 0o666)
+        print(f"Created isolated workspace: {self._temp_dir}")
 
         self._ensure_docker_image()
 
@@ -318,6 +339,11 @@ class InteractiveDockerSession:
                     self.process.kill()
 
             self.process = None
+
+        # Clean up isolated workspace
+        if self._temp_dir and self._temp_dir.exists():
+            shutil.rmtree(self._temp_dir)
+            self._temp_dir = None
 
         print("\nSession stopped.")
 
