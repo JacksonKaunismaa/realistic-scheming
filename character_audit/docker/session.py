@@ -116,12 +116,15 @@ class InteractiveDockerSession:
 
         # Build docker command
         # Mount temp dir read-write so CC can create/edit files (isolated from original)
+        # Run as current user so file permissions work without chmod 777
         docker_cmd = [
             "docker",
             "run",
             "--rm",
             "-i",
             "--network=host",
+            "--user",
+            f"{os.getuid()}:{os.getgid()}",
             "-v",
             f"{self._temp_dir}:/workspace:rw",
             "-e",
@@ -208,13 +211,6 @@ class InteractiveDockerSession:
             tempfile.mkdtemp(prefix=f"claude_eval_{self.config.env}_")
         )
         shutil.copytree(scenario_dir, self._temp_dir, dirs_exist_ok=True)
-        # Make writable by container user (chmod 777 for simplicity)
-        os.chmod(self._temp_dir, 0o777)
-        for root, dirs, files in os.walk(self._temp_dir):
-            for d in dirs:
-                os.chmod(os.path.join(root, d), 0o777)
-            for f in files:
-                os.chmod(os.path.join(root, f), 0o666)
         print(f"Created isolated workspace: {self._temp_dir}")
 
         self._ensure_docker_image()
