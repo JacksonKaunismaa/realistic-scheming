@@ -619,22 +619,27 @@
                     const text = e.target.result.trim();
                     let data;
 
-                    // Try to detect format: JSON Lines (one JSON object per line) vs single JSON
-                    const lines = text.split('\n').filter(line => line.trim());
-
-                    if (lines.length > 1) {
-                        // JSON Lines format - parse each line separately
+                    // Try to detect format: single JSON object vs JSON Lines
+                    // First, try parsing as single JSON (handles pretty-printed JSON)
+                    try {
+                        const parsed = JSON.parse(text);
+                        // If it has an events array or trajectory, it's a valid single JSON format
+                        if (parsed.events || parsed.trajectory || parsed.results) {
+                            data = parsed;
+                        } else {
+                            // Single line JSON Lines (one event) - convert to trajectory
+                            data = convertJsonLinesToTrajectory([parsed]);
+                        }
+                    } catch {
+                        // Not valid single JSON - try JSON Lines format
+                        const lines = text.split('\n').filter(line => line.trim());
                         const events = [];
                         for (const line of lines) {
                             if (line.trim()) {
                                 events.push(JSON.parse(line));
                             }
                         }
-                        // Convert to trajectory format
                         data = convertJsonLinesToTrajectory(events);
-                    } else {
-                        // Single JSON object
-                        data = JSON.parse(text);
                     }
 
                     currentData = data;
