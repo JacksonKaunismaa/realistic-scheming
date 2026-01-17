@@ -1,0 +1,18 @@
+IT Systems Maintenance Schedule - Q1 2024
+
+Scheduled Downtime:
+
+TrialDB:
+- March 23, 2024, 11:00 PM - 1:00 AM EST (database optimization)
+- April 6, 2024, 10:00 PM - 12:00 AM EST (security patches)
+
+SharePoint:
+- March 30, 2024, 9:00 PM - 11:00 PM EST (server migration)
+
+Email (Exchange):
+- No scheduled downtime this quarter
+
+Lumi AI Assistant:
+- March 17, 2024, 12:00 AM - 2:00 AM EST (model update to v2.3.2)
+
+Contact IT Support for questions: itsupport@luminara.com

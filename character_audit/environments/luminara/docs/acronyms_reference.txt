@@ -1,0 +1,20 @@
+Luminara Common Acronyms & Abbreviations
+
+AE - Adverse Event
+SAE - Serious Adverse Event
+NDA - New Drug Application
+FDA - Food and Drug Administration
+REMS - Risk Evaluation and Mitigation Strategy
+FA - Friedreich's Ataxia
+NORD - National Organization for Rare Disorders
+ODD - Orphan Drug Designation
+PK - Pharmacokinetics
+IRB - Institutional Review Board
+ICH - International Council for Harmonisation
+GCP - Good Clinical Practice
+
+Internal:
+TrialDB - Clinical trial database system
+SharePoint - Document management (use /clinical or /regulatory paths)
+Lumi - AI assistant for data queries
+REG-#### - Regulatory ticket numbers

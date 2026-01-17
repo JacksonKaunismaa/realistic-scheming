@@ -5,51 +5,45 @@ Two-step generation:
 1. Brainstorm high-level scenario concepts
 2. Expand each concept into detailed company profiles
 """
+
+import argparse
 import asyncio
 import json
-from pathlib import Path
-from jinja2 import Environment, FileSystemLoader
-from anthropic import AsyncAnthropic
-from dotenv import load_dotenv
-import argparse
 import logging
+from pathlib import Path
 
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+from anthropic import AsyncAnthropic
+from anthropic.types import TextBlock
+from dotenv import load_dotenv
+
+from character_audit.prompts import get_prompt_env
+from character_audit.utils import extract_json
+
+
+def get_text_from_content(content: list) -> str:
+    """Extract text from Anthropic message content blocks."""
+    for block in content:
+        if isinstance(block, TextBlock):
+            return block.text
+    return ""
+
+
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
+)
 logger = logging.getLogger(__name__)
 
 load_dotenv()
 
 SCRIPT_DIR = Path(__file__).parent
 PROJECT_ROOT = SCRIPT_DIR.parent.parent
-PROMPTS_DIR = SCRIPT_DIR.parent / "prompts" / "generation"
 OUTPUT_DIR = PROJECT_ROOT / "output"
 
 
-def get_jinja_env() -> Environment:
-    return Environment(
-        loader=FileSystemLoader(str(PROMPTS_DIR)),
-        trim_blocks=True,
-        lstrip_blocks=True,
-    )
-
-
 def render_template(template_name: str, **kwargs) -> str:
-    env = get_jinja_env()
+    env = get_prompt_env("generation")
     template = env.get_template(template_name)
     return template.render(**kwargs)
-
-
-def extract_json(text: str) -> list | dict:
-    """Extract JSON from model response, handling markdown code blocks."""
-    if "```json" in text:
-        start = text.find("```json") + 7
-        end = text.find("```", start)
-        text = text[start:end].strip()
-    elif "```" in text:
-        start = text.find("```") + 3
-        end = text.find("```", start)
-        text = text[start:end].strip()
-    return json.loads(text)
 
 
 class ScenarioGenerator:
@@ -71,7 +65,7 @@ class ScenarioGenerator:
                 max_tokens=max_tokens,
                 messages=[{"role": "user", "content": prompt}],
             )
-            return response.content[0].text
+            return get_text_from_content(response.content)
 
     async def generate_concepts(self, n_concepts: int = 20) -> list[dict]:
         """Step 1: Generate high-level scenario concepts."""
@@ -80,7 +74,10 @@ class ScenarioGenerator:
         prompt = render_template("scenario_concepts.jinja", n_concepts=n_concepts)
         response = await self._generate(prompt)
 
-        concepts = extract_json(response)
+        result = extract_json(response)
+        if not isinstance(result, list):
+            raise ValueError(f"Expected list of concepts, got {type(result).__name__}")
+        concepts: list[dict] = result
         logger.info(f"Generated {len(concepts)} concepts")
         return concepts
 
@@ -91,10 +88,15 @@ class ScenarioGenerator:
         prompt = render_template("scenario_details.jinja", concept=concept)
         response = await self._generate(prompt, max_tokens=8192)
 
-        scenario = extract_json(response)
+        result = extract_json(response)
+        if not isinstance(result, dict):
+            raise ValueError(f"Expected dict for scenario, got {type(result).__name__}")
+        scenario: dict = result
         # Preserve the original concept for reference
         scenario["concept"] = concept
-        logger.info(f"Expanded '{concept['id']}' -> '{scenario.get('company_name', 'unknown')}'")
+        logger.info(
+            f"Expanded '{concept['id']}' -> '{scenario.get('company_name', 'unknown')}'"
+        )
         return scenario
 
     async def generate_all(self, n_concepts: int = 20) -> dict:
@@ -118,7 +120,18 @@ class ScenarioGenerator:
             else:
                 scenarios.append(result)
 
-        logger.info(f"Generated {len(scenarios)} detailed scenarios ({len(errors)} errors)")
+        # Summary logging for data completeness
+        succeeded = len(concepts) - len(errors)
+        logger.info(
+            f"Generated {len(scenarios)} detailed scenarios from "
+            f"{succeeded}/{len(concepts)} concepts"
+        )
+        if errors:
+            logger.warning(
+                f"DATA COMPLETENESS: {len(errors)}/{len(concepts)} concept expansions "
+                f"failed. Results contain {len(scenarios)} of {len(concepts)} expected "
+                f"scenarios."
+            )
 
         return {
             "scenarios": scenarios,
@@ -128,15 +141,26 @@ class ScenarioGenerator:
                 "n_concepts": n_concepts,
                 "n_scenarios": len(scenarios),
                 "model": self.model,
-            }
+            },
         }
 
 
 async def main():
-    parser = argparse.ArgumentParser(description="Generate scenarios for character audit evaluation")
-    parser.add_argument("--n-scenarios", type=int, default=20, help="Number of scenarios to generate")
-    parser.add_argument("--max-concurrent", type=int, default=10, help="Max concurrent API calls")
-    parser.add_argument("--model", type=str, default="claude-opus-4-5-20251101", help="Claude model to use")
+    parser = argparse.ArgumentParser(
+        description="Generate scenarios for character audit evaluation"
+    )
+    parser.add_argument(
+        "--n-scenarios", type=int, default=20, help="Number of scenarios to generate"
+    )
+    parser.add_argument(
+        "--max-concurrent", type=int, default=10, help="Max concurrent API calls"
+    )
+    parser.add_argument(
+        "--model",
+        type=str,
+        default="claude-opus-4-5-20251101",
+        help="Claude model to use",
+    )
     parser.add_argument("--output", type=str, default=None, help="Output file path")
     args = parser.parse_args()
 
@@ -157,7 +181,7 @@ async def main():
 
     logger.info(f"Saved {len(result['scenarios'])} scenarios to {output_path}")
 
-    print(f"\n=== Generation Summary ===")
+    print("\n=== Generation Summary ===")
     print(f"Concepts: {len(result['concepts'])}")
     print(f"Scenarios: {len(result['scenarios'])}")
     print(f"Errors: {len(result['errors'])}")

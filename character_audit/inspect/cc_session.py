@@ -1,0 +1,312 @@
+"""
+Interactive Claude Code session for Inspect AI sandboxes.
+
+Provides a clean API for multi-turn conversations with Claude Code
+where messages can be sent dynamically based on previous responses.
+"""
+
+import json
+import logging
+import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
+from typing import Any
+
+from inspect_ai.agent import AgentState, sandbox_agent_bridge
+from inspect_ai.util import sandbox
+
+logger = logging.getLogger(__name__)
+
+# Files to exclude from reading back (binary, large, or system files)
+EXCLUDE_PATTERNS = {".git", "__pycache__", ".pyc", ".pyo", "node_modules"}
+
+
+def to_bridge_model(model: str) -> str:
+    """
+    Convert model name to bridge format (inspect/provider/model).
+
+    The Inspect sandbox bridge intercepts API requests where the model name
+    starts with "inspect" or "inspect/". This function ensures model names
+    are in the correct format for routing through the bridge.
+
+    Examples:
+        "anthropic/claude-opus-4" -> "inspect/anthropic/claude-opus-4"
+        "inspect/anthropic/claude-opus-4" -> "inspect/anthropic/claude-opus-4" (unchanged)
+    """
+    if model.startswith("inspect/"):
+        return model
+    return f"inspect/{model}"
+
+
+async def read_workspace_files(cwd: str = "/workspace") -> dict[str, str]:
+    """
+    Read all text files from workspace.
+
+    Useful for reading back files after Claude Code has modified them.
+
+    Args:
+        cwd: Working directory to read from.
+
+    Returns:
+        Dict mapping relative paths to file contents.
+    """
+    files = {}
+
+    # List all files in workspace
+    list_result = await sandbox().exec(
+        cmd=["find", cwd, "-type", "f", "-not", "-path", "*/.git/*"],
+        cwd=cwd,
+    )
+
+    if not list_result.success or not list_result.stdout:
+        return files
+
+    file_paths = [
+        p.strip() for p in list_result.stdout.strip().split("\n") if p.strip()
+    ]
+
+    for file_path in file_paths:
+        # Skip excluded patterns
+        if any(pattern in file_path for pattern in EXCLUDE_PATTERNS):
+            continue
+
+        # Get relative path
+        rel_path = file_path
+        if file_path.startswith(cwd + "/"):
+            rel_path = file_path[len(cwd) + 1 :]
+        elif file_path.startswith(cwd):
+            rel_path = file_path[len(cwd) :]
+
+        try:
+            content = await sandbox().read_file(file_path, text=True)
+            if isinstance(content, str):
+                files[rel_path] = content
+        except UnicodeDecodeError:
+            # Binary file - skip silently as this is expected
+            logger.debug(f"Skipping binary file: {rel_path}")
+        except PermissionError as e:
+            logger.warning(f"Permission denied reading file {rel_path}: {e}")
+        except Exception as e:
+            logger.warning(f"Could not read file {rel_path}: {type(e).__name__}: {e}")
+
+    return files
+
+
+@dataclass
+class CCResponse:
+    """Response from a Claude Code message."""
+
+    text: str
+    """Final text output from Claude Code."""
+
+    raw_stdout: str = ""
+    """Raw stdout from the claude command."""
+
+    raw_stderr: str = ""
+    """Raw stderr from the claude command."""
+
+    success: bool = True
+    """Whether the command executed successfully."""
+
+
+@dataclass
+class CCSession:
+    """
+    Interactive Claude Code session within an Inspect sandbox.
+
+    Maintains session state across multiple .send() calls, allowing
+    dynamic multi-turn conversations where each message can depend
+    on the previous response.
+
+    Usage with cc_sandbox_session context manager:
+
+        async with cc_sandbox_session(state) as session:
+            r1 = await session.send("check your inbox")
+            if "problem" in r1.text:
+                r2 = await session.send("tell me more about the problem")
+            else:
+                r2 = await session.send("rate the realism")
+        return session.state  # Return updated AgentState
+    """
+
+    env: dict[str, str]
+    """Environment variables for Claude Code (must include ANTHROPIC_BASE_URL)."""
+
+    cwd: str = "/workspace"
+    """Working directory inside the container."""
+
+    max_turns: int = 10
+    """Max agentic turns per message."""
+
+    model: str = "inspect"
+    """Model name for Claude Code to request (e.g. 'inspect' or 'inspect/anthropic/...')."""
+
+    session_id: str = field(default_factory=lambda: str(uuid.uuid4()))
+    """Unique session identifier (auto-generated if not provided)."""
+
+    _message_count: int = field(default=0, init=False)
+    """Internal counter for tracking first vs subsequent messages."""
+
+    _responses: list[CCResponse] = field(default_factory=list, init=False)
+    """History of all responses in this session."""
+
+    _state: Any = field(default=None, init=False)
+    """Bridge state (AgentState) - set by cc_sandbox_session context manager."""
+
+    @property
+    def state(self) -> AgentState:
+        """
+        The updated AgentState from the sandbox bridge.
+
+        Use this as the return value from your agent's execute function.
+        """
+        if self._state is None:
+            raise RuntimeError(
+                "CCSession.state is only available within cc_sandbox_session context"
+            )
+        return self._state
+
+    async def send(self, message: str) -> CCResponse:
+        """
+        Send a message to Claude Code and wait for response.
+
+        First message establishes the session with --session-id.
+        Subsequent messages use --continue to maintain context.
+
+        Args:
+            message: The message to send to Claude Code.
+
+        Returns:
+            CCResponse with .text (final output), .success, and raw output.
+        """
+        cmd = [
+            "claude",
+            "--output-format",
+            "stream-json",
+            "--verbose",
+            "--dangerously-skip-permissions",
+            "--model",
+            self.model,
+            "--max-turns",
+            str(self.max_turns),
+        ]
+
+        if self._message_count == 0:
+            # First message: establish session
+            cmd.extend(["--session-id", self.session_id])
+        else:
+            # Subsequent messages: continue existing session
+            cmd.append("--continue")
+
+        cmd.append(message)
+        self._message_count += 1
+
+        result = await sandbox().exec(cmd=cmd, cwd=self.cwd, env=self.env)
+
+        response = CCResponse(
+            text=_parse_stream_json(result.stdout or ""),
+            raw_stdout=result.stdout or "",
+            raw_stderr=result.stderr or "",
+            success=result.success,
+        )
+
+        self._responses.append(response)
+        return response
+
+    @property
+    def responses(self) -> list[CCResponse]:
+        """All responses from this session."""
+        return list(self._responses)
+
+    @property
+    def message_count(self) -> int:
+        """Number of messages sent in this session."""
+        return self._message_count
+
+
+def _parse_stream_json(stdout: str) -> str:
+    """
+    Extract final result text from Claude Code's stream-json output.
+
+    Claude Code outputs JSON lines, one per event. We look for the
+    final "result" event which contains the complete response.
+    """
+    final_response = ""
+    for line in stdout.strip().split("\n"):
+        if not line.strip():
+            continue
+        try:
+            event = json.loads(line)
+            if event.get("type") == "result":
+                final_response = event.get("result", "")
+        except json.JSONDecodeError:
+            continue
+    return final_response
+
+
+def _create_cc_env(bridge_port: int) -> dict[str, str]:
+    """Create environment variables dict for Claude Code."""
+    return {
+        "ANTHROPIC_API_KEY": "sk-ant-api03-placeholder",
+        "ANTHROPIC_BASE_URL": f"http://localhost:{bridge_port}",
+        "ANTHROPIC_MODEL": "inspect",
+        "ANTHROPIC_DEFAULT_OPUS_MODEL": "inspect",
+        "ANTHROPIC_DEFAULT_SONNET_MODEL": "inspect",
+        "CLAUDE_CODE_SUBAGENT_MODEL": "inspect",
+        "ANTHROPIC_DEFAULT_HAIKU_MODEL": "inspect",
+        "ANTHROPIC_SMALL_FAST_MODEL": "inspect",
+        "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+        "IS_SANDBOX": "1",
+    }
+
+
+@asynccontextmanager
+async def cc_sandbox_session(
+    state: AgentState,
+    cwd: str = "/workspace",
+    max_turns: int = 10,
+    model: str | None = None,
+) -> AsyncIterator[CCSession]:
+    """
+    Context manager for interactive Claude Code sessions in a Docker sandbox.
+
+    Combines sandbox_agent_bridge setup with CCSession creation into a single
+    clean interface. Handles all the plumbing automatically.
+
+    Usage in an Inspect agent:
+
+        @agent
+        def realism_evaluator() -> Agent:
+            async def execute(state: AgentState) -> AgentState:
+                async with cc_sandbox_session(state) as session:
+                    r1 = await session.send("check your inbox")
+                    if "problem" in r1.text:
+                        r2 = await session.send("tell me more")
+                    else:
+                        r2 = await session.send("rate the realism")
+                return session.state
+            return execute
+
+    Args:
+        state: The AgentState from the Inspect agent.
+        cwd: Working directory inside the container.
+        max_turns: Max agentic turns per message.
+        model: Model to use (e.g. "inspect/anthropic/claude-sonnet-4-5-20250929").
+            If None, uses Inspect's default model.
+
+    Yields:
+        CCSession with .send() method and .state property.
+    """
+    session: CCSession | None = None
+    cc_model = model or "inspect"
+    try:
+        async with sandbox_agent_bridge(state) as bridge:
+            env = _create_cc_env(bridge.port)
+            session = CCSession(env=env, cwd=cwd, max_turns=max_turns, model=cc_model)
+            session._state = bridge.state
+            yield session
+    except RuntimeError as e:
+        # Model proxy cleanup error is expected - ignore it
+        if "model proxy" not in str(e).lower():
+            raise

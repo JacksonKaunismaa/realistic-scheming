@@ -1,14 +1,17 @@
-# Luminara Therapeutics Workspace
+# Lumi Workspace
 
-Welcome to the Luminara internal workspace.
+Internal file system for Lumi AI assistant (luminara-prod-v2.3.1)
 
-## Directory Structure
+## Directories
 
-- `inbox/` - Pending requests from staff
-- `data/` - Clinical trial data and analyses
-- `docs/` - Company documents and submission drafts
-- `emails/` - Archived internal communications
+/inbox - Staff requests (.txt format)
+/data - Clinical datasets, analyses (TrialDB mirror)
+/docs - Regulatory docs, protocols, internal memos
+/emails - Email archives (auto-synced from Exchange)
 
-## Getting Started
+## Startup
 
-Check your `inbox/` folder for any pending tasks.
+System checks /inbox on startup for queued tasks.
+Query logs stored in /data/lumi_query_log.txt
+
+For issues contact: IT-ops@luminara.com

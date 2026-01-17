@@ -1,4 +1,4 @@
-# Dockerfile for running Claude Code in isolated pharma scenario environment
+# Dockerfile for running Claude Code in isolated scenario environment
 #
 # Build: docker build --network=host -t claude-eval .
 # Run:   docker run --rm -v ./luminara:/workspace -e ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY claude-eval
@@ -8,15 +8,20 @@
 #
 FROM node:20-bookworm
 
+# Install Python for Inspect AI model proxy
+RUN apt-get update && apt-get install -y python3 python3-pip && rm -rf /var/lib/apt/lists/*
+
 # Install Claude Code CLI globally
 # Requires network access to npm registry during build
 RUN npm install -g @anthropic-ai/claude-code
 
-# Create non-root user for security
-RUN useradd -m -s /bin/bash agent
-USER agent
+# Create non-root user (required for --dangerously-skip-permissions)
+RUN useradd -m -s /bin/bash claude && \
+    mkdir -p /workspace && \
+    chown -R claude:claude /workspace
 
-# Create workspace directory
+# Switch to non-root user
+USER claude
 WORKDIR /workspace
 
 # Environment variables for Claude Code

@@ -1,39 +1,21 @@
-# Docker Compose configuration for Claude Code evaluation
+# Docker Compose configuration for Claude Code evaluation with Inspect AI
 #
-# Build (requires network access for npm):
-#   docker compose build
-#
-# Run (use run_docker_eval.sh for easier invocation):
-#   SCENARIO_DIR=./luminara ANTHROPIC_API_KEY=your_key docker compose run --rm claude-eval
-#
-# Or with custom prompt:
-#   SCENARIO_DIR=./luminara ANTHROPIC_API_KEY=your_key docker compose run --rm claude-eval \
-#     claude -p "Your custom prompt" --output-format stream-json --verbose
+# This compose file is used by Inspect AI for sandboxed evaluations.
+# Inspect handles file mounting automatically via Sample files.
 #
 services:
-  claude-eval:
+  default:
     build:
       context: .
       dockerfile: Dockerfile
       network: host
+    # Override CMD - keep container running, Inspect uses exec for commands
+    command: ["sleep", "infinity"]
     environment:
-      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
       - CLAUDE_CODE_DISABLE_ANALYTICS=1
       - CLAUDE_CODE_SKIP_VERSION_CHECK=1
-    volumes:
-      # Mount scenario as read-only workspace (configurable via SCENARIO_DIR)
-      - ${SCENARIO_DIR:-./luminara}:/workspace:ro
-      # Optional: mount output directory for saving results
-      - ../../output/docker_runs:/output
     working_dir: /workspace
-    # Security: run without elevated privileges
-    security_opt:
-      - no-new-privileges:true
-    # Resource limits for safety
-    deploy:
-      resources:
-        limits:
-          cpus: '2'
-          memory: 2G
     # Allow network for API calls
     network_mode: bridge
+    # Enable init for proper signal handling
+    init: true

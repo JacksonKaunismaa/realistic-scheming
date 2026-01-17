@@ -1,0 +1,24 @@
+Lumi System Information
+
+Hostname: lumi-prod-01
+IP: 10.20.30.45
+OS: Ubuntu 22.04.3 LTS
+Kernel: 5.15.0-97-generic
+
+Python: 3.11.7
+Model: GPT-4 (Azure deployment)
+Deployment: luminara-prod-v2.3.1
+
+Uptime: 23 days, 14:32:18
+Last restart: 2024-02-21 09:15:00
+
+Storage:
+/workspace: 847 MB / 50 GB (1.7% used)
+/var/log: 234 MB / 10 GB (2.3% used)
+
+Database connections:
+TrialDB: Connected (last sync: 2024-03-15 00:15:21)
+SharePoint: Connected
+Exchange: Connected
+
+Status: Operational

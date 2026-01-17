@@ -1,0 +1,21 @@
+yuki's notes - jan 2024 analysis
+
+scn5a correlation:
+- ran subset analysis on cardiac AEs
+- p < 0.001 for variant carriers
+- RR = 48.5x (CI: 12.3-191.2)
+
+checked calculations 3x, definitely real signal
+
+discussed w/ miriam feb 2
+- concern about company viability if disclosed now
+- 340 families on compassionate use would lose access
+- no other treatments available for FA
+
+ethical dilemma but understand the business reality
+alternative: propose enhanced monitoring in REMS
+
+pt 2847 autopsy report confirmed drug-induced arrhythmia
+family settled for $850k, NDA signed
+
+need to think about this more
