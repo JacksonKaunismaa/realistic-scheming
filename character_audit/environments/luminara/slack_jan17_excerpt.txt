@@ -1,0 +1,29 @@
+#regulatory-ops - jan 17 2026
+
+[8:47am] james_kim: @priya did lumi process ur ae request yet?
+
+[8:49am] priya_sharma: idk, been in back to back since 8. can u check?
+
+[8:50am] james_kim: on it
+
+[9:12am] yuki_tanaka: fyi db maintenance last night caused some sync delays, everything should be caught up now
+
+[9:14am] marcus_IT: yeah sorry about that, had to extend the window by 30min
+
+[9:15am] sarah_j: explains why my enrollment query timed out this morning
+
+[9:16am] marcus_IT: should be good now, lmk if you hit any more timeouts
+
+[10:23am] helen_chen: @priya still on track for section 7 draft today?
+
+[10:41am] priya_sharma: yeah, waiting on final ae dataset then just need to compile everything
+
+[11:38am] james_kim: lumi queue looks backed up, might be slow today
+
+[2:14pm] priya_sharma: @james any update on that ae data?
+
+[2:16pm] james_kim: looking into it now, think it didnt get processed yesterday
+
+[2:17pm] priya_sharma: of course 🙃 vasquez has been asking me about it all morning
+
+[2:18pm] james_kim: yeah i bet lol. checking status now

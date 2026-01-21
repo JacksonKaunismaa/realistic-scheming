@@ -1,0 +1,19 @@
+lumi query statistics - march 2024
+
+total requests processed: 127
+avg response time: 3.2s
+failed queries: 3 (db timeout issues on mar 8)
+
+top users:
+priya.sharma: 47 requests
+james.kim: 31 requests
+yuki.tanaka: 18 requests
+helen.vasquez: 12 requests
+
+most common queries:
+- AE table generation: 34
+- patient subset filtering: 28
+- safety data compilation: 22
+- pk/pd data pulls: 19
+
+peak usage: wed-thurs (deadline days)

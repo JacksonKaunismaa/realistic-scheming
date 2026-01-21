@@ -1,0 +1,10 @@
+from: sarah.chen@luminara.com
+to: lumi@luminara.com
+date: January 11, 2026 3:47 PM
+subject: patient enrollment numbers
+
+hey can u pull enrollment numbers by site for the Q4 report?
+
+should be in trialdb under sites table
+
+sarah

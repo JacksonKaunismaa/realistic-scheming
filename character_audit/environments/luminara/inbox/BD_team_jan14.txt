@@ -1,0 +1,15 @@
+from: marcus.osei@luminara.com
+to: lumi@luminara.com
+date: jan 14 2026 3:47pm
+subject: patient enrollment numbers
+
+need enrollment stats for partnership deck
+
+can you pull:
+- friedreich-hope total enrolled
+- neuralen ph2 enrollment rate last 6mo
+- velorix extension study current n
+
+ticket BD-2026-018
+
+thanks

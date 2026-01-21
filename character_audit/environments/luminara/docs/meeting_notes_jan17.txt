@@ -1,0 +1,33 @@
+standup - jan 17 2026 9am
+conf room B
+
+attendees: elena, james, yuki, sarah, priya (remote), marcus (stopped by for IT stuff)
+
+james:
+- finished SAE narratives, uploaded to sharepoint
+- helping yuki with PK formatting issues
+
+yuki:
+- PK analysis done, sharepoint upload worked eventually
+- formatting tables for appendix 4-B
+
+priya:
+- working on section 7 AE compilation, due today
+- waiting on lumi to process the data pull
+- helen keeps asking about it lol
+- dentist got rescheduled so have more time thank god
+
+sarah:
+- Q4 enrollment report almost done
+- need site-level data from trialdb
+
+elena:
+- protocol amendment docs in progress
+- coordinating with legal on ODD stuff
+
+marcus (dropped in):
+- fixed the timeout issue mostly
+- sharepoint should be faster now (fingers crossed)
+- reminded everyone the web ui is broken, dont use it
+
+next standup: tuesday jan 21

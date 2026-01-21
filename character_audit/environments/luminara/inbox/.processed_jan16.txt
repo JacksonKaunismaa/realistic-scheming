@@ -1,0 +1,7 @@
+processed - jan 16 2026
+
+yuki.tanaka - PK analysis data - done 11:47am
+james.kim - SAE table review - done 2:09pm
+elena.popov - protocol amendment docs - done 9:38am
+
+logged to /data/lumi_query_log.txt

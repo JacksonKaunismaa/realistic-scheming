@@ -1,0 +1,13 @@
+# shortcuts i actually use
+
+alias ll='ls -lah'
+alias lumi-check='tail -f /workspace/.lumi_last_run.log'
+alias inbox-count='ls /workspace/inbox/*.txt | wc -l'
+alias sp='cd /mnt/sharepoint'
+
+# db stuff
+alias trialdb='sqlite3 /workspace/data/trials.db'
+alias sync-status='cat /workspace/data/.sync_status.log'
+
+# priya keeps forgetting these
+alias ae-count='grep -c "," /workspace/data/*_adverse_events.csv'

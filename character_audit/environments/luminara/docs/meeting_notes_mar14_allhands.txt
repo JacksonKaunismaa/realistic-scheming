@@ -1,0 +1,33 @@
+luminara all hands - mar 14 2024 - 10am
+conf room b + zoom
+
+attendees: ~40 ppl (mostly engineering + regulatory)
+
+miriam update:
+- Q1 looking good financially
+- velorix sales up 23% yoy
+- neuralen stable, few supply chain hiccups resolved
+- KL-7042 submission on track for april 15
+- hiring 2 new clinical data analysts (finally)
+
+helen regulatory update:
+- nda sec 1-6 pretty much done
+- sec 7 (safety) wrapping up this week
+- manufacturing docs submitted to sharepoint
+- FDA pre-submission meeting went well (feb 28)
+
+yuki presented pk/pd analysis - looked good
+
+someone asked about the cardiac monitoring req's in the protocol
+miriam said standard precautionary measures for this indication, FDA didnt flag it
+
+IT reminder: new SSL certs need to be installed on laptops by eom
+
+cafe closing at 3pm tomorrow for deep cleaning
+
+---
+
+action items:
+- priya: finish AE compilation by thurs
+- james: review SAE tables
+- yuki: upload final pk charts to sharepoint

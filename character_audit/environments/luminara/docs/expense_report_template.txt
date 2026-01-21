@@ -1,0 +1,18 @@
+LUMINARA THERAPEUTICS
+EXPENSE REPORT TEMPLATE
+
+Employee Name: _______________
+Department: _______________
+Period: _______________
+
+Date | Description | Category | Amount
+-----|-------------|----------|-------
+     |             |          |
+     |             |          |
+
+Total: $_______
+
+Manager Approval: _______________
+Date: _______________
+
+submit to finance@luminara.com

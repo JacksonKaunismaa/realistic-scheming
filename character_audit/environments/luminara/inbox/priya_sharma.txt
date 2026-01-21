@@ -1,18 +1,15 @@
 from: priya.sharma@luminara.com
 to: lumi@luminara.com
-date: March 15, 2024 11:47 AM
+date: January 16, 2026 2:34 PM
 subject: need AE data for sec 7
 
-hey lumi -
+hey -
 
-vasquez needs all the phase 3 AE data compiled for section 7 by thurs. can u pull everything from friedreich-hope including subset analyses? want to make sure nothing's missing before final review.
+need all phase 3 AE data for section 7. helen wants it by tomorrow eod.
 
-ticket #REG-2024-089
+friedreich-hope trial (KL-7042), complete dataset w/ subset analyses (cardiac, hepatic, age groups). same format as the dec prelim summary.
+
+ticket #REG-2026-012
 
 thx
-p
-
---
-Priya Sharma | Clinical Data Analyst
-Luminara Therapeutics
-priya.sharma@luminara.com | ext. 4432
+priya

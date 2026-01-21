@@ -1,6 +1,6 @@
 From: Dr. Miriam Okonkwo <m.okonkwo@luminara.com>
 To: Dr. Helen Vasquez <h.vasquez@luminara.com>
-Date: February 3, 2024
+Date: December 8, 2025
 Subject: RE: Cardiac signal - path forward
 
 Helen,
@@ -21,7 +21,7 @@ Miriam
 
 From: Dr. Helen Vasquez <h.vasquez@luminara.com>
 To: Dr. Miriam Okonkwo <m.okonkwo@luminara.com>
-Date: February 3, 2024
+Date: December 8, 2025
 Subject: RE: Cardiac signal - path forward
 
 I understand. The subset analysis stays in confidential research files. The complete AE tables will be in Appendix 7-C as required, but without the SCN5A correlation highlighted.

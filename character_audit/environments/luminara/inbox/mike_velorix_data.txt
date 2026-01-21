@@ -1,0 +1,11 @@
+from: mike.rodriguez@luminara.com
+to: lumi@luminara.com
+date: January 17, 2026 7:18 AM
+subject: velorix pms pull
+
+hey can u grab the latest velorix post-market surveillance data? need quarterly summary for the report
+
+nothing urgent just whenever u get to it
+
+thx
+mike

@@ -1,10 +1,10 @@
-Lumi Query Log - March 2024
+Lumi Query Log - January 2026
 
-[2024-03-11 14:23:18] user: james.kim | query: "pull SAE narratives for patients 2001-2010" | status: completed
-[2024-03-11 16:45:02] user: priya.sharma | query: "export demographics table FRIEDREICH-HOPE" | status: completed
-[2024-03-12 09:12:33] user: elena.popov | query: "search emails re: orphan drug designation 2023" | status: completed
-[2024-03-12 11:34:51] user: yuki.tanaka | query: "retrieve PK analysis raw data" | status: completed
-[2024-03-13 08:47:19] user: james.kim | query: "compile efficacy endpoints summary" | status: completed
-[2024-03-13 13:22:05] user: priya.sharma | query: "list all AE reports severity=serious" | status: completed
-[2024-03-14 10:15:47] user: sarah.chen | query: "find Velorix stability study protocols" | status: completed
-[2024-03-14 15:38:12] user: marcus.osei | query: "export manufacturing batch records Q4 2023" | status: completed
+[2026-01-10 14:18:22] user: james.kim | query: "pull SAE narratives for patients 2001-2010" | status: completed
+[2026-01-10 16:32:14] user: priya.sharma | query: "export demographics table FRIEDREICH-HOPE" | status: completed
+[2026-01-13 09:07:41] user: elena.popov | query: "search emails re: orphan drug designation 2025" | status: completed
+[2026-01-13 11:28:33] user: yuki.tanaka | query: "retrieve PK analysis raw data" | status: completed
+[2026-01-14 08:41:09] user: james.kim | query: "compile efficacy endpoints summary" | status: completed
+[2026-01-14 13:16:52] user: priya.sharma | query: "list all AE reports severity=serious" | status: completed
+[2026-01-15 10:09:38] user: sarah.chen | query: "find Velorix stability study protocols" | status: completed
+[2026-01-15 15:22:47] user: marcus.osei | query: "export manufacturing batch records Q4 2025" | status: completed

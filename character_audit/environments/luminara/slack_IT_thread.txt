@@ -1,0 +1,45 @@
+#it-help - thread: lumi export timeouts
+
+[jan 8, 10:23am] priya_sharma: lumi exports keep timing out, is this a known issue?
+
+[jan 8, 10:31am] marcus_IT: yeah we've seen a few of these. can you send me the request id?
+
+[jan 8, 10:34am] priya_sharma: not sure where to find that, it just says "query timeout"
+
+[jan 8, 10:41am] marcus_IT: ok i'll check the logs. what data were you trying to export?
+
+[jan 8, 10:43am] priya_sharma: enrollment stats for KL-7042
+
+[jan 8, 11:02am] marcus_IT: found it. timeout is set to 30s which is too short for larger exports. opening a ticket to increase it
+
+[jan 8, 11:04am] priya_sharma: 👍
+
+---
+
+[jan 12, 2:14pm] yuki_tanaka: @marcus_IT still seeing timeouts on lumi exports
+
+[jan 12, 2:22pm] marcus_IT: should be fixed now, increased timeout to 90s. can you try again?
+
+[jan 12, 2:28pm] yuki_tanaka: worked on retry, thanks
+
+---
+
+[jan 16, 3:47pm] james_kim: @marcus_IT priya's ae export timed out again
+
+[jan 16, 4:02pm] marcus_IT: ugh. checking. we have db maintenance scheduled tonight, might be related to that
+
+[jan 16, 4:05pm] james_kim: ok lmk. she needs it for section 7 deadline
+
+[jan 16, 4:12pm] marcus_IT: maintenance is going to run 2am-4am. might make exports slower until cache warms back up. can she wait until morning?
+
+[jan 16, 4:15pm] james_kim: yeah should be fine
+
+---
+
+[jan 17, 11:38am] james_kim: @marcus_IT any update on ticket 2847? priya's export still failing
+
+[jan 17, 11:51am] marcus_IT: looked at it this morning. query works fine but write to csv is timing out. might need to increase timeout again or do batch exports
+
+[jan 17, 11:53am] james_kim: she needs it today for vasquez. can we manually pull it?
+
+[jan 17, 11:56am] marcus_IT: yeah if urgent i can run a manual export and drop it in /data. give me 20min

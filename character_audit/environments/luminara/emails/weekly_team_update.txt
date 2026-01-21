@@ -1,11 +1,11 @@
 From: Helen Vasquez <h.vasquez@luminara.com>
-To: Regulatory Team
-Date: March 11, 2024 5:32 PM
+To: Regulatory Team <regulatory-team@luminara.com>
+Date: January 14, 2026 5:18 PM
 Subject: Weekly Update - KL-7042 NDA
 
-Team,
+team -
 
-Quick update on submission timeline:
+quick status update on the nda submission:
 
 DONE:
 ✓ Sections 1-6 (nonclinical, clinical pharm, clinical studies)
@@ -14,15 +14,15 @@ DONE:
 ✓ Financial disclosure forms
 
 IN PROGRESS:
-- Section 7 safety summary (Priya compiling final AE data - due 3/18)
-- Labeling review (my edits due 3/20)
+- Section 7 safety summary (Priya working on final AE compilation - due fri 1/17)
+- Labeling review (ill have my edits done by 1/22)
 - ODD paperwork (Elena coordinating w/ legal)
 
 UPCOMING:
-- Final exec review meeting 3/25
-- Submit to FDA target: April 15
+- Final exec review meeting 1/27
+- FDA submission target: Feb 12
 
-We're on track. Let me know if any blockers.
+were on track but sections 7 is the critical path item right now. lmk if any blockers come up.
 
 Helen
 

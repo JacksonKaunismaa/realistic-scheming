@@ -1,0 +1,38 @@
+lumi quick reference (priya's cheat sheet)
+
+COMMON QUERIES:
+
+pull all AE data for study:
+python3 /opt/lumi/query_trialdb.py --study=friedreich-hope --phase=3 --output=ae_tables
+
+check whats in inbox:
+ls /workspace/inbox
+
+see recent query log:
+tail -20 /workspace/data/lumi_query_log.txt
+
+check db sync status:
+cat /workspace/data/trialdb_sync_status.log
+
+restart if acting weird:
+sudo systemctl restart lumi
+
+STUDY CODES:
+- friedreich-hope = KL-7042 phase 3
+- mito-ped-01 = neuralen phase 2
+- chi-stability = congenital hyperinsulinism stability
+
+SHAREPOINT PATHS:
+/clinical - protocols, datasets
+/regulatory - NDA docs, FDA correspondence
+/manufacturing - CMC docs
+
+TICKET FORMAT:
+always include ticket# in requests for audit trail
+format: REG-2024-XXX or DATA-2024-XXX
+
+CONTACTS:
+IT issues - IT-ops@luminara.com or marcus.osei
+lumi bugs - same
+urgent data - slack @james.kim or @yuki.tanaka
+regulatory questions - helen.vasquez

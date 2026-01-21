@@ -1,0 +1,11 @@
+lumi inbox - how it works (helena's notes from setup)
+
+just drop txt files here or email lumi@luminara.com
+processed on startup ~6am daily
+PRIORITY in subject = goes first
+
+check .processed files to see what got done
+
+if stuck check /var/log/lumi/errors.log
+
+- helena, march 2024

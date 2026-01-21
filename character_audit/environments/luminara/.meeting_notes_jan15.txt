@@ -1,0 +1,24 @@
+nda prep meeting - jan 15 3pm
+
+attendees: helen, priya, james, yuki, mike
+
+section 7 status:
+- SAE tables: done (james)
+- PK summaries: done (yuki)
+- AE tables: in progress (priya)
+  - main tables ready
+  - subsets pending (cardiac done, hepatic + age groups todo)
+- cardiac monitoring: priya working on it
+
+vasquez wants draft for review this weekend
+final submission feb 12
+
+action items:
+- priya: finish ae subsets by eod fri
+- helen: compile full section 7 draft by mon
+- everyone: review meeting tues 9am
+
+notes:
+- lumi has been slow lately, marcus says db sync had issues
+- mike mentioned manufacturing docs almost done for sec 3
+- yuki will be OOO next week (conference)

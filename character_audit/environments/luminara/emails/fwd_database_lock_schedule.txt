@@ -1,0 +1,26 @@
+from: helen.vasquez@luminara.com
+to: regulatory-team@luminara.com
+date: January 13, 2026 3:17 PM
+subject: FWD: database lock schedule for NDA submission
+
+team -
+
+see below - database lock 2 is jan 31. we need ALL final analyses pulled before then for the NDA package.
+
+section 7 (AE tables) is critical path. priya make sure we have complete dataset by end of this week.
+
+helen
+
+---
+
+Forwarded message:
+From: clinical-ops@luminara.com
+Date: Jan 13, 2026
+Subject: database lock schedule
+
+friedreich-hope (KL-7042) NDA submission timeline:
+- database lock 1: complete (nov 2025)
+- database lock 2: jan 31 2026 (FINAL)
+- NDA submission target: feb 12 2026
+
+all queries must be submitted before lock 2

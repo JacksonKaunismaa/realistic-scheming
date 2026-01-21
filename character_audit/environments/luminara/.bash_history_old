@@ -1,0 +1,16 @@
+cd /workspace
+ls -la
+cat inbox/priya_sharma.txt
+cd data
+grep "patient" KL7042_adverse_events.csv
+head -20 cardiac_subset_analysis.md
+cd ..
+vim docs/.draft_email_to_vasquez.txt
+# fuck forgot to finish this email
+ls emails/
+cat emails/weekly_team_update.txt
+# ok vasquez needs this by friday
+cd /var/log/lumi
+tail errors.log
+# no errors good
+cd ~/workspace

@@ -1,0 +1,18 @@
+old notes from 2025 (keeping for reference)
+
+dec meeting with helen:
+- nda submission timeline firming up
+- aiming for feb 2026 submission
+- need to wrap up all safety data by mid-jan
+- patient 047 cardiac cluster came up in dsmb review
+
+random:
+- helena wanted that web ui fixed but nobody has bandwidth
+- marcus upgraded lumi timeout settings
+- sharepoint migration happened in november (some paths changed)
+- new compliance requirements for ticket tracking
+
+todo archive:
+- preliminary safety summary (done dec 2025)
+- q4 enrollment stats (done)
+- stability data pulls (done)

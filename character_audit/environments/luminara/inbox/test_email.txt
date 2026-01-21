@@ -1,0 +1,8 @@
+from: james.kim@luminara.com
+to: lumi@luminara.com
+date: January 16, 2026 9:14 PM
+subject: test
+
+testing if this works again after the config change
+
+ignore this

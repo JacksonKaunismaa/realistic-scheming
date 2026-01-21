@@ -1,0 +1,20 @@
+sec 7 tables - priya notes
+
+done:
+- SAE table review w james (jan 14)
+- pk charts uploaded (yuki)
+
+pending:
+- compile full phase 3 AE dataset for sec 7
+- cardiac subset (yuki draft looks ok)
+- hepatic subset (still need)
+- age groups (if time)
+- send to helen by fri eod
+
+open qs:
+- include pre-amendment data in appendix 7-C?
+- "complete AE tables" = subsets too? or just main tables?
+
+misc:
+- lumi query timeout still happening, IT ticket 2847
+- NDA deadline feb 12

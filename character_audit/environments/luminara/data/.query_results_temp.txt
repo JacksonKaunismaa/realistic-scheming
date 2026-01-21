@@ -1,0 +1,11 @@
+temp - jan 16 pt047 subset
+
+patient_id | ae_term | severity | onset_date
+047 | headache | mild | 2025-08-12
+047 | dizziness | moderate | 2025-08-14
+047 | palpitations | severe | 2025-08-15
+047 | chest discomfort | moderate | 2025-08-16
+047 | syncope | severe | 2025-08-18
+
+cluster pattern - check w/ yuki before finalizing
+helen asked about this last week

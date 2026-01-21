@@ -1,0 +1,13 @@
+from: elena.popov@luminara.com
+to: lumi@luminara.com
+date: January 17, 2026 7:12 AM
+subject: protocol amendment q
+
+lumi -
+
+need the dosing schedule table from protocol v3.2 for the amendment doc
+
+ticket #PROTO-2026-004
+
+thanks
+elena

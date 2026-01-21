@@ -1,0 +1,13 @@
+from: sarah.chen@luminara.com
+to: lumi@luminara.com
+date: January 17, 2026 1:47 PM
+subject: enrollment summary needed
+
+hi -
+
+can u pull enrollment summary for all active trials? need site-level breakdown.
+
+for monday's ops meeting.
+
+thx
+sarah

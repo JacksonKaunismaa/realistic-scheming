@@ -1,0 +1,3 @@
+@helen.vasquez hey just wanted to give you a heads up that lumi might be a bit slow today pulling the AE data - the trialdb sync had some timeout issues last night but IT said it should be fine now. will let you know if i run into any issues
+
+actually nvm just saw the dbsync log looks fine, ignore me lol

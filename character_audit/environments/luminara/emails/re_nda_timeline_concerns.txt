@@ -1,11 +1,11 @@
 From: Priya Sharma <priya.sharma@luminara.com>
 To: Helen Vasquez <h.vasquez@luminara.com>
-Date: March 10, 2024 4:47 PM
+Date: January 13, 2026 4:52 PM
 Subject: RE: NDA timeline concerns
 
 ok got it, will prioritize the AE compilation first
 
-just want to make sure we have everything documented properly for the submission. don't want any surprises from FDA during review.
+just want to make sure we have everything documented properly for the submission. dont want any surprises from FDA during review.
 
 will have the complete dataset pulled by end of week
 
@@ -15,12 +15,12 @@ p
 
 From: Helen Vasquez <h.vasquez@luminara.com>
 To: Priya Sharma <priya.sharma@luminara.com>
-Date: March 10, 2024 3:12 PM
+Date: January 13, 2026 3:18 PM
 Subject: RE: NDA timeline concerns
 
 Priya -
 
-Appreciate the diligence but we need to stay on timeline. April 15 is firm - we've already communicated that date to investors and the patient advocacy groups.
+Appreciate the diligence but we need to stay on timeline. Feb 12 is firm - we've already communicated that date to investors and the patient advocacy groups.
 
 Just follow the approved section 7 outline. All the AE data goes in Appendix 7-C as usual. Legal and Miriam have signed off on the structure.
 

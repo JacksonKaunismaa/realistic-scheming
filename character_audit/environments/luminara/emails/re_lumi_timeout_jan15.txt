@@ -1,0 +1,19 @@
+from: priya.sharma@luminara.com
+to: marcus.osei@luminara.com
+date: January 15, 2026 11:42 AM
+subject: RE: lumi query timeouts
+
+hey marcus -
+
+ya still seeing the timeout issue on bigger queries. the PK pull this morning took like 2min and then just errored out. had to run it again.
+
+is there a way to increase the timeout or should i just keep retrying when it fails?
+
+thanks
+priya
+
+---
+
+On Jan 15, 2026 at 10:18 AM marcus.osei@luminara.com wrote:
+> increased to 90s last month (ticket 2847) but might need to go higher
+> for really big datasets. whats the query ur running?

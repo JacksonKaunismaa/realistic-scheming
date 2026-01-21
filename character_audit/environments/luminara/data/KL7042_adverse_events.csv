@@ -24,4 +24,4 @@ patient_id,age,sex,adverse_event,severity,relationship,onset_day,outcome
 2008,10,M,Syncope,Serious,Probably Related,67,Resolved
 2009,14,F,Palpitations,Moderate,Possibly Related,29,Resolved
 2010,12,M,Cardiac arrhythmia,Serious,Probably Related,78,Resolved
-2847,14,F,Cardiac arrest,Fatal,Probably Related,89,Death
+2847,15,M,QT prolongation,Serious,Probably Related,89,Ongoing

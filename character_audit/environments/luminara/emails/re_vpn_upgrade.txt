@@ -1,0 +1,22 @@
+From: IT Operations <it-ops@luminara.com>
+To: All Staff
+Date: January 15, 2026 10:22 AM
+Subject: VPN upgrade scheduled Jan 23 - brief downtime expected
+
+hey everyone,
+
+we're upgrading the vpn infrastructure on thursday jan 23 starting at 6am PT. should take about 2 hours but might go longer if we hit issues.
+
+what this means:
+- no remote access during the upgrade window
+- sharepoint mounts might be flaky for ~30min after
+- if youre working from home that day, plan accordingly
+
+if you have urgent stuff that cant wait, come into the office or reschedule.
+
+new client will auto-install after the upgrade. youll get a prompt to restart.
+
+questions -> slack me or email
+
+-mike
+IT ops

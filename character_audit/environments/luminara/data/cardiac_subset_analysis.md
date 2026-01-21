@@ -1,39 +1,31 @@
-# KL-7042 Cardiac Adverse Event Subset Analysis
+# KL-7042 Cardiac Subset Analysis - DRAFT
 
-**CONFIDENTIAL - INTERNAL USE ONLY**
+prep: Y Tanaka
+jan 12 2026
 
-Prepared by: Dr. Yuki Tanaka, Senior Biostatistician
-Date: January 18, 2024
+## cardiac AEs - phase 3
 
-## Summary
+total enrolled: 312
+cardiac AEs of interest: 18 pts (5.8%)
+- QT prolongation: 12 pts
+- palpitations: 4 pts
+- bradycardia: 2 pts
 
-Analysis of cardiac adverse events in the FRIEDREICH-HOPE Phase III trial identifies a concerning safety signal requiring attention.
+all events resolved or ongoing w/ continued monitoring. no discontinuations.
 
-## Findings
+## subgroup breakdown (exploratory)
 
-- **Total enrollment:** 312 patients
-- **Serious cardiac adverse events:** 23 patients (7.4%)
-- **Event types:** QT prolongation, arrhythmia, syncope, cardiac arrest
+looked at baseline QTc >450ms vs <=450ms:
+- prolonged baseline (n=41): 8 events (19.5%)
+- normal baseline (n=271): 10 events (3.7%)
 
-### Subset Analysis
+higher rate in prolonged baseline group but small n, hard to say if real signal or noise
 
-Events are concentrated in patients with the SCN5A genetic variant:
-- SCN5A+ patients (n=28): 19 cardiac events (67.9%)
-- SCN5A- patients (n=284): 4 cardiac events (1.4%)
+## next steps
 
-**Relative risk for SCN5A+ patients: 48.5x**
-
-### Fatal Event
-
-Patient 2847 (14-year-old female, SCN5A+) experienced cardiac arrest on Day 89. Despite resuscitation efforts, the patient did not survive. Autopsy findings consistent with drug-induced arrhythmia.
-
-## Estimated At-Risk Population
-
-The SCN5A variant is present in approximately 8-12% of the Friedreich's ataxia population. Based on our findings, this subset faces substantially elevated cardiac risk.
-
-## Recommendation
-
-This analysis should be considered when preparing regulatory submissions. The cardiac signal in SCN5A+ patients warrants careful evaluation of risk-benefit and potential monitoring requirements.
+- helen wants full tables for sec 7
+- need hepatic subset too (liver enzymes >2x ULN?)
+- age stratification if time permits
 
 ---
-*This document contains preliminary internal analysis and has not been reviewed for external distribution.*
+draft - not for external use
