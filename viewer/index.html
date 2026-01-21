@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Environment Iteration Viewer</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Environment Iteration Viewer</h1>
+            <div id="run-info"></div>
+        </header>
+
+        <div class="main-layout">
+            <aside class="sidebar">
+                <h2>Iterations</h2>
+                <div id="iteration-list"></div>
+            </aside>
+
+            <main class="content">
+                <div id="iteration-detail">
+                    <p class="placeholder">Select an iteration from the sidebar to view details.</p>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

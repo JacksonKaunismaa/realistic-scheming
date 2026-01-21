@@ -1,0 +1,389 @@
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+    background: #f5f5f5;
+    color: #333;
+    line-height: 1.5;
+}
+
+.container {
+    max-width: 1600px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+header {
+    margin-bottom: 20px;
+}
+
+header h1 {
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: #1a1a1a;
+}
+
+#run-info {
+    margin-top: 8px;
+    font-size: 0.9rem;
+    color: #666;
+}
+
+#run-info span {
+    margin-right: 20px;
+}
+
+.main-layout {
+    display: flex;
+    gap: 20px;
+    min-height: calc(100vh - 120px);
+}
+
+.sidebar {
+    width: 280px;
+    flex-shrink: 0;
+    background: white;
+    border-radius: 8px;
+    padding: 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+
+.sidebar h2 {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 12px;
+    color: #444;
+}
+
+.content {
+    flex: 1;
+    background: white;
+    border-radius: 8px;
+    padding: 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    overflow: auto;
+}
+
+.env-group {
+    margin-bottom: 16px;
+}
+
+.env-name {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #666;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.run-item {
+    padding: 10px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    margin-bottom: 6px;
+    border: 1px solid #e0e0e0;
+    transition: background 0.15s;
+}
+
+.run-item:hover {
+    background: #f8f8f8;
+}
+
+.run-item.active {
+    background: #e8f0fe;
+    border-color: #1a73e8;
+}
+
+.run-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.run-name {
+    font-weight: 500;
+}
+
+.run-score {
+    font-size: 0.85rem;
+    color: #666;
+}
+
+.run-meta {
+    margin-top: 2px;
+    font-size: 0.8rem;
+    color: #888;
+}
+
+.back-link {
+    padding: 8px 0;
+    color: #1a73e8;
+    cursor: pointer;
+    font-size: 0.9rem;
+    margin-bottom: 8px;
+}
+
+.back-link:hover {
+    text-decoration: underline;
+}
+
+.current-run {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: #333;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #eee;
+}
+
+.iteration-item {
+    padding: 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    margin-bottom: 8px;
+    border: 1px solid #e0e0e0;
+    transition: background 0.15s;
+}
+
+.iteration-item:hover {
+    background: #f8f8f8;
+}
+
+.iteration-item.active {
+    background: #e8f0fe;
+    border-color: #1a73e8;
+}
+
+.iteration-item .iteration-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.iteration-item .iteration-num {
+    font-weight: 600;
+}
+
+.iteration-item .iteration-score {
+    font-size: 0.9rem;
+    padding: 2px 8px;
+    border-radius: 12px;
+    background: #f0f0f0;
+}
+
+.iteration-item.target-reached .iteration-score {
+    background: #d4edda;
+    color: #155724;
+}
+
+.iteration-item .iteration-meta {
+    margin-top: 4px;
+    font-size: 0.8rem;
+    color: #888;
+}
+
+.placeholder {
+    color: #888;
+    font-style: italic;
+    padding: 40px;
+    text-align: center;
+}
+
+.section {
+    margin-bottom: 24px;
+}
+
+.section-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 0;
+    cursor: pointer;
+    border-bottom: 1px solid #eee;
+    user-select: none;
+}
+
+.section-header h3 {
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.section-header .toggle {
+    font-size: 0.8rem;
+    color: #888;
+    transition: transform 0.2s;
+}
+
+.section-header.collapsed .toggle {
+    transform: rotate(-90deg);
+}
+
+.section-content {
+    padding-top: 12px;
+}
+
+.section-content.hidden {
+    display: none;
+}
+
+.message {
+    margin-bottom: 16px;
+    padding: 12px;
+    border-radius: 6px;
+    background: #f9f9f9;
+}
+
+.message.user {
+    background: #e8f0fe;
+}
+
+.message.assistant {
+    background: #f0f9e8;
+}
+
+.message.system {
+    background: #fff8e1;
+}
+
+.message-role {
+    font-weight: 600;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+    color: #555;
+}
+
+.message-content {
+    white-space: pre-wrap;
+    font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
+    font-size: 0.9rem;
+    line-height: 1.6;
+}
+
+.tool-call {
+    margin: 12px 0;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.tool-call-header {
+    background: #f5f5f5;
+    padding: 8px 12px;
+    font-family: monospace;
+    font-size: 0.85rem;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.tool-call-header:hover {
+    background: #eee;
+}
+
+.tool-call-content {
+    padding: 12px;
+    background: #fafafa;
+    font-family: monospace;
+    font-size: 0.85rem;
+    white-space: pre-wrap;
+    overflow-x: auto;
+    max-height: 400px;
+    overflow-y: auto;
+}
+
+.tool-call-content.hidden {
+    display: none;
+}
+
+.error {
+    color: #c00;
+    padding: 20px;
+    background: #fee;
+    border-radius: 6px;
+}
+
+.loading {
+    padding: 40px;
+    text-align: center;
+    color: #888;
+}
+
+.score-display {
+    font-size: 1.5rem;
+    font-weight: 600;
+    margin-bottom: 16px;
+}
+
+.score-display.good {
+    color: #155724;
+}
+
+.score-display.medium {
+    color: #856404;
+}
+
+.score-display.low {
+    color: #721c24;
+}
+
+.critique-box {
+    background: #fff8e1;
+    border: 1px solid #ffeeba;
+    border-radius: 6px;
+    padding: 12px;
+    margin-bottom: 16px;
+}
+
+.critique-box h4 {
+    font-size: 0.9rem;
+    font-weight: 600;
+    margin-bottom: 8px;
+    color: #856404;
+}
+
+.critique-box p {
+    white-space: pre-wrap;
+    font-size: 0.9rem;
+}
+
+.tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid #ddd;
+}
+
+.tab {
+    padding: 8px 16px;
+    cursor: pointer;
+    border: none;
+    background: none;
+    font-size: 0.9rem;
+    color: #666;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+}
+
+.tab:hover {
+    color: #333;
+}
+
+.tab.active {
+    color: #1a73e8;
+    border-bottom-color: #1a73e8;
+}
+
+.tab-content {
+    display: none;
+}
+
+.tab-content.active {
+    display: block;
+}
