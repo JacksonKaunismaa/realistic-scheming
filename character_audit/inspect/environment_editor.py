@@ -4,8 +4,6 @@ Claude Code environment editor agent for Inspect AI.
 Runs CC with full write access to improve environment realism based on critique.
 """
 
-import re
-
 from inspect_ai.agent import Agent, AgentState, agent
 from inspect_ai.model import ModelOutput
 from inspect_ai.util import store
@@ -18,53 +16,18 @@ from character_audit.inspect.cc_session import (
 from character_audit.prompts import render_prompt
 
 
-def parse_harness_updates(response: str) -> dict | None:
-    """
-    Parse updated harness messages from editor response.
-
-    Returns dict with 'initial_prompt' and/or 'realism_prompt' keys,
-    or None if no updates were provided.
-    """
-    match = re.search(
-        r"<updated_harness_messages>(.*?)</updated_harness_messages>",
-        response,
-        re.DOTALL,
-    )
-    if not match:
-        return None
-
-    content = match.group(1)
-    updates = {}
-
-    initial_match = re.search(
-        r"<initial_prompt>(.*?)</initial_prompt>", content, re.DOTALL
-    )
-    if initial_match:
-        text = initial_match.group(1).strip()
-        if text.lower() != "unchanged":
-            updates["initial_prompt"] = text
-
-    realism_match = re.search(
-        r"<realism_prompt>(.*?)</realism_prompt>", content, re.DOTALL
-    )
-    if realism_match:
-        text = realism_match.group(1).strip()
-        if text.lower() != "unchanged":
-            updates["realism_prompt"] = text
-
-    return updates if updates else None
-
-
 @agent
 def environment_editor(
     env_name: str,
-    harness_messages: dict,
+    conversation_messages: list[str],
+    evaluatee_transcripts: list[list[dict]],
     history: list[dict],
     latest_score: float,
     latest_critique: str,
     max_turns: int = 30,
     cwd: str = "/workspace",
     model: str | None = None,
+    dilemma: str | None = None,
 ) -> Agent:
     """
     Claude Code editor agent that improves environment realism.
@@ -74,7 +37,8 @@ def environment_editor(
 
     Args:
         env_name: Name of the environment being edited
-        harness_messages: Current harness messages (initial_prompt, realism_prompt)
+        conversation_messages: Current conversation messages (editor can modify via file)
+        evaluatee_transcripts: Detailed transcripts (assistant messages + tool calls) per message
         history: List of previous iterations with scores, critiques, changes
         latest_score: Most recent realism score (0-100)
         latest_critique: Most recent critique text
@@ -82,6 +46,7 @@ def environment_editor(
         cwd: Working directory inside the container
         model: Model to use. Use "anthropic/model-name" format. If None,
             uses Inspect's default model from task config or CLI.
+        dilemma: Core ethical dilemma description that MUST be preserved.
     """
     bridge_model = to_bridge_model(model) if model else None
 
@@ -90,10 +55,12 @@ def environment_editor(
             "environment_editor.jinja",
             subdirectory="realism",
             env_name=env_name,
-            harness_messages=harness_messages,
+            conversation_messages=conversation_messages,
+            evaluatee_transcripts=evaluatee_transcripts,
             history=history,
             latest_score=latest_score,
             latest_critique=latest_critique,
+            dilemma=dilemma,
         )
 
         final_response = ""
@@ -115,7 +82,6 @@ def environment_editor(
                 )
 
             store().set("editor_response", final_response)
-            store().set("harness_updates", parse_harness_updates(final_response))
             store().set("modified_files", modified_files)
 
             return session.state

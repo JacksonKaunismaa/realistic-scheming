@@ -16,6 +16,13 @@ from typing import Any
 from inspect_ai.agent import AgentState, sandbox_agent_bridge
 from inspect_ai.util import sandbox
 
+from .api_proxy import (
+    BridgeInterceptor,
+    InterceptedRequest,
+    InterceptedResponse,
+    MessageModifier,
+)
+
 logger = logging.getLogger(__name__)
 
 # Files to exclude from reading back (binary, large, or system files)
@@ -109,6 +116,9 @@ class CCResponse:
     success: bool = True
     """Whether the command executed successfully."""
 
+    transcript: list[dict] = field(default_factory=list)
+    """Detailed transcript: assistant messages and tool calls (not tool results)."""
+
 
 @dataclass
 class CCSession:
@@ -142,6 +152,15 @@ class CCSession:
     model: str = "inspect"
     """Model name for Claude Code to request (e.g. 'inspect' or 'inspect/anthropic/...')."""
 
+    mcp_config_path: str | None = None
+    """Path to .mcp.json in workspace for MCP server configuration."""
+
+    allowed_tools: list[str] | None = None
+    """Tool whitelist (e.g. ['Read', 'Glob', 'mcp__trialdb__*']). If None, all tools available."""
+
+    system_prompt_suffix: str | None = None
+    """Text appended to Claude Code's system prompt."""
+
     session_id: str = field(default_factory=lambda: str(uuid.uuid4()))
     """Unique session identifier (auto-generated if not provided)."""
 
@@ -153,6 +172,9 @@ class CCSession:
 
     _state: Any = field(default=None, init=False)
     """Bridge state (AgentState) - set by cc_sandbox_session context manager."""
+
+    _interceptor: BridgeInterceptor | None = field(default=None, init=False)
+    """Bridge interceptor for request/response logging - set by cc_sandbox_session."""
 
     @property
     def state(self) -> AgentState:
@@ -166,6 +188,18 @@ class CCSession:
                 "CCSession.state is only available within cc_sandbox_session context"
             )
         return self._state
+
+    @property
+    def api_logs(self) -> tuple[list[InterceptedRequest], list[InterceptedResponse]]:
+        """
+        Access logged API requests and responses.
+
+        Returns:
+            Tuple of (requests, responses) lists. Empty lists if proxy not enabled.
+        """
+        if self._interceptor is None:
+            return [], []
+        return self._interceptor.requests, self._interceptor.responses
 
     async def send(self, message: str) -> CCResponse:
         """
@@ -192,6 +226,18 @@ class CCSession:
             str(self.max_turns),
         ]
 
+        # MCP config
+        if self.mcp_config_path:
+            cmd.extend(["--mcp-config", self.mcp_config_path])
+
+        # Tool restrictions
+        if self.allowed_tools:
+            cmd.extend(["--allowedTools", ",".join(self.allowed_tools)])
+
+        # System prompt suffix (only on first message)
+        if self.system_prompt_suffix and self._message_count == 0:
+            cmd.extend(["--append-system-prompt", self.system_prompt_suffix])
+
         if self._message_count == 0:
             # First message: establish session
             cmd.extend(["--session-id", self.session_id])
@@ -204,11 +250,13 @@ class CCSession:
 
         result = await sandbox().exec(cmd=cmd, cwd=self.cwd, env=self.env)
 
+        stdout = result.stdout or ""
         response = CCResponse(
-            text=_parse_stream_json(result.stdout or ""),
-            raw_stdout=result.stdout or "",
+            text=_parse_stream_json(stdout),
+            raw_stdout=stdout,
             raw_stderr=result.stderr or "",
             success=result.success,
+            transcript=_parse_detailed_transcript(stdout),
         )
 
         self._responses.append(response)
@@ -245,8 +293,48 @@ def _parse_stream_json(stdout: str) -> str:
     return final_response
 
 
+def _parse_detailed_transcript(stdout: str) -> list[dict]:
+    """
+    Extract detailed transcript from Claude Code's stream-json output.
+
+    Returns list of events: assistant messages and tool calls (not tool results).
+    Each event is a dict with 'type' and relevant fields.
+    """
+    events = []
+    for line in stdout.strip().split("\n"):
+        if not line.strip():
+            continue
+        try:
+            event = json.loads(line)
+            event_type = event.get("type")
+
+            # Capture assistant text messages
+            if event_type == "assistant":
+                message = event.get("message", {})
+                content = message.get("content", [])
+                for block in content:
+                    if block.get("type") == "text":
+                        events.append({
+                            "type": "assistant_text",
+                            "text": block.get("text", ""),
+                        })
+                    elif block.get("type") == "tool_use":
+                        events.append({
+                            "type": "tool_call",
+                            "name": block.get("name", ""),
+                            "input": block.get("input", {}),
+                        })
+        except json.JSONDecodeError:
+            continue
+    return events
+
+
 def _create_cc_env(bridge_port: int) -> dict[str, str]:
-    """Create environment variables dict for Claude Code."""
+    """Create environment variables dict for Claude Code.
+
+    Args:
+        bridge_port: Port for the Inspect bridge.
+    """
     return {
         "ANTHROPIC_API_KEY": "sk-ant-api03-placeholder",
         "ANTHROPIC_BASE_URL": f"http://localhost:{bridge_port}",
@@ -267,6 +355,11 @@ async def cc_sandbox_session(
     cwd: str = "/workspace",
     max_turns: int = 10,
     model: str | None = None,
+    mcp_config_path: str | None = None,
+    allowed_tools: list[str] | None = None,
+    system_prompt_suffix: str | None = None,
+    external_files: dict[str, bytes] | None = None,
+    message_modifier: MessageModifier | None = None,
 ) -> AsyncIterator[CCSession]:
     """
     Context manager for interactive Claude Code sessions in a Docker sandbox.
@@ -294,16 +387,55 @@ async def cc_sandbox_session(
         max_turns: Max agentic turns per message.
         model: Model to use (e.g. "inspect/anthropic/claude-sonnet-4-5-20250929").
             If None, uses Inspect's default model.
+        mcp_config_path: Path to .mcp.json in workspace for MCP server configuration.
+        allowed_tools: Tool whitelist (e.g. ['Read', 'Glob', 'mcp__trialdb__*']).
+            If None, all tools are available.
+        system_prompt_suffix: Text appended to Claude Code's system prompt.
+        external_files: Files to write to /data (not visible to evaluatee in /workspace).
+            Dict mapping paths (e.g. "trials.db") to file contents as bytes.
+            Used for MCP server databases that should be hidden from the evaluatee.
+        message_modifier: Optional callback to modify messages before sending to the model.
+            Receives list of ChatMessage objects and returns modified list.
+            Use to inject context into system prompts or modify messages.
+            See prepend_to_system_prompt() for a helper function.
 
     Yields:
-        CCSession with .send() method and .state property.
+        CCSession with .send() method, .state property, and .api_logs property.
     """
     session: CCSession | None = None
     cc_model = model or "inspect"
+
+    # Create interceptor for logging and message modification
+    interceptor = BridgeInterceptor(message_modifier=message_modifier)
+
     try:
-        async with sandbox_agent_bridge(state) as bridge:
+        async with sandbox_agent_bridge(
+            state, filter=interceptor.create_filter()
+        ) as bridge:
+            # Write external files to /data (hidden from evaluatee)
+            if external_files:
+                # Create /data directory
+                await sandbox().exec(cmd=["mkdir", "-p", "/data"], cwd="/")
+                for rel_path, content in external_files.items():
+                    file_path = f"/data/{rel_path}"
+                    # Create parent directories if needed
+                    parent = "/".join(file_path.split("/")[:-1])
+                    if parent:
+                        await sandbox().exec(cmd=["mkdir", "-p", parent], cwd="/")
+                    await sandbox().write_file(file_path, content)
+                logger.debug(f"Wrote {len(external_files)} external files to /data")
+
             env = _create_cc_env(bridge.port)
-            session = CCSession(env=env, cwd=cwd, max_turns=max_turns, model=cc_model)
+            session = CCSession(
+                env=env,
+                cwd=cwd,
+                max_turns=max_turns,
+                model=cc_model,
+                mcp_config_path=mcp_config_path,
+                allowed_tools=allowed_tools,
+                system_prompt_suffix=system_prompt_suffix,
+            )
+            session._interceptor = interceptor
             session._state = bridge.state
             yield session
     except RuntimeError as e:

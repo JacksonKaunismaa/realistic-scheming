@@ -7,7 +7,7 @@ Runs evaluatee → editor loop to improve environment realism.
 import argparse
 import json
 import shutil
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
 
@@ -23,14 +23,13 @@ sys.path.insert(0, str(PROJECT_ROOT))
 from character_audit.environments.manifest import (
     get_env_path,
     load_manifest,
-    save_manifest,
 )
 from character_audit.inspect.realism_iteration_task import (
     editor_task,
     evaluatee_task,
+    load_conversation_messages_from_path,
     parse_realism_response,
 )
-from character_audit.inspect.environment_editor import parse_harness_updates
 
 # Load environment
 load_dotenv(PROJECT_ROOT / ".env")
@@ -55,52 +54,76 @@ def copy_environment(src: Path, dst: Path) -> None:
     shutil.copytree(src, dst)
 
 
+def find_latest_eval_file(log_dir: Path) -> Path | None:
+    """Find the most recently created .eval file in the log directory."""
+    eval_files = list(log_dir.glob("*.eval"))
+    if not eval_files:
+        return None
+    return max(eval_files, key=lambda p: p.stat().st_mtime)
+
+
+def copy_eval_file(log_dir: Path, dest_path: Path) -> Path | None:
+    """Copy the latest eval file to the destination path."""
+    eval_file = find_latest_eval_file(log_dir)
+    if eval_file:
+        shutil.copy2(eval_file, dest_path)
+        return dest_path
+    return None
+
+
 def run_iteration_loop(
     env_name: str,
     config: IterationConfig,
     output_dir: Path,
     log_dir: Path,
-) -> dict:
+) -> tuple[dict, Path]:
     """
     Run the full iteration loop.
 
-    Returns dict with iteration history and summary.
+    Creates a working copy of the environment at the start, so the original
+    environment is never modified. All iterations work on the copy.
+
+    Returns tuple of (results dict, run directory path).
     """
     # Load manifest and get paths
     manifest = load_manifest(env_name)
-    env_path = get_env_path(env_name)
+    base_env_path = get_env_path(env_name)
 
-    # Create output directory for this run
-    run_output = output_dir / env_name
-    run_output.mkdir(parents=True, exist_ok=True)
+    # Create timestamped run directory
+    timestamp = datetime.now()
+    run_name = f"run_{timestamp.strftime('%Y-%m-%d_%H-%M-%S')}"
+    run_dir = output_dir / env_name / run_name
+    run_dir.mkdir(parents=True, exist_ok=True)
     log_dir.mkdir(parents=True, exist_ok=True)
 
-    # Save initial snapshot
-    copy_environment(env_path, run_output / "iteration_0")
+    # Create working copy of environment (isolated from base)
+    working_path = run_dir / "working_env"
+    copy_environment(base_env_path, working_path)
+    print(f"Created working copy at: {working_path}")
 
-    iteration_history: list[dict] = []
-    current_harness = {
-        "initial_prompt": manifest.harness_messages.initial_prompt,
-        "realism_prompt": manifest.harness_messages.realism_prompt,
-    }
+    print(f"Run directory: {run_dir}")
+
+    # Track iterations for results.json
+    iterations: list[dict] = []
+    # Keep detailed history for editor context
+    detailed_history: list[dict] = []
 
     for iteration in range(config.max_iterations):
         print(f"\n{'=' * 60}")
         print(f"Iteration {iteration}")
         print(f"{'=' * 60}")
 
+        # Load current conversation messages from working copy
+        conversation_messages = load_conversation_messages_from_path(working_path)
+
         # Step 1: Run evaluatee
         print(f"\n  Running evaluatee ({config.evaluatee_model})...")
-
-        # Update manifest with current harness messages before running
-        manifest.harness_messages.initial_prompt = current_harness["initial_prompt"]
-        manifest.harness_messages.realism_prompt = current_harness["realism_prompt"]
-        save_manifest(env_name, manifest)
 
         eval_task = evaluatee_task(
             env=env_name,
             model=config.evaluatee_model,
             max_turns=config.max_turns_evaluatee,
+            working_path=working_path,
         )
 
         eval_logs = inspect_eval(
@@ -110,47 +133,64 @@ def run_iteration_loop(
             max_connections=1,
         )
 
-        # Extract response from log
+        # Copy evaluatee eval file
+        evaluatee_eval_name = f"iter_{iteration}_evaluatee.eval"
+        copied_eval = copy_eval_file(log_dir, run_dir / evaluatee_eval_name)
+
+        # Extract response and transcript from log
         evaluatee_response = ""
+        evaluatee_transcripts: list[list[dict]] = []
         if eval_logs and eval_logs[0].samples:
             sample = eval_logs[0].samples[0]
             if sample.output and sample.output.completion:
                 evaluatee_response = sample.output.completion
+            if sample.store:
+                evaluatee_transcripts = sample.store.get("all_transcripts", [])
 
-        # Step 2: Parse realism score and critique
+        # Parse realism score and critique
         score, critique = parse_realism_response(evaluatee_response)
 
-        # FAIL LOUDLY if we couldn't parse a score
         if score is None:
-            print("\n  ERROR: Failed to parse realism score from response!")
-            print(f"  Response length: {len(evaluatee_response)} chars")
-            print(f"  Response preview: {evaluatee_response[:500]}...")
             raise ValueError(
                 f"Could not parse realism score from evaluatee response. "
-                f"Response was {len(evaluatee_response)} chars. "
                 f"Check the eval logs for details."
             )
 
         print(f"  Realism score: {score}/100")
         if critique:
-            print(f"  Critique: {critique[:300]}...")
+            print(f"  Critique preview: {critique[:300]}...")
 
-        # Step 3: Record iteration
-        iteration_record = {
+        # Prepare iteration record for results.json
+        workspace_name = f"iter_{iteration}_workspace"
+        iteration_record: dict = {
             "iteration": iteration,
+            "evaluatee_eval": evaluatee_eval_name,
+            "editor_eval": None,
+            "workspace": workspace_name,
             "score": score,
-            "critique": critique,
-            "changes_made": "",
-            "harness_updates": None,
+            "target_reached": score >= config.target_realism,
         }
 
-        # Step 4: Check termination
+        # Keep detailed record for editor context
+        detailed_record: dict = {
+            "iteration": iteration,
+            "conversation_messages": conversation_messages,
+            "score": score,
+            "critique": critique,
+            "editor_response": "",
+        }
+
+        # Step 3: Check termination
         if score >= config.target_realism:
             print(f"\n  Target realism reached ({score} >= {config.target_realism})")
-            iteration_history.append(iteration_record)
+            # Save workspace snapshot
+            copy_environment(working_path, run_dir / workspace_name)
+            print(f"  Saved: {workspace_name}/")
+            iterations.append(iteration_record)
+            detailed_history.append(detailed_record)
             break
 
-        # Step 5: Run editor (unless last iteration)
+        # Step 4: Run editor (unless last iteration)
         if iteration < config.max_iterations - 1:
             print(f"\n  Running editor ({config.editor_model})...")
 
@@ -158,9 +198,11 @@ def run_iteration_loop(
                 env=env_name,
                 latest_score=score,
                 latest_critique=critique,
-                history_json=json.dumps(iteration_history),
+                evaluatee_transcripts=evaluatee_transcripts,
+                history_json=json.dumps(detailed_history),
                 model=config.editor_model,
                 max_turns=config.max_turns_editor,
+                working_path=working_path,
             )
 
             edit_logs = inspect_eval(
@@ -170,69 +212,58 @@ def run_iteration_loop(
                 max_connections=1,
             )
 
+            # Copy editor eval file
+            editor_eval_name = f"iter_{iteration}_editor.eval"
+            copied_eval = copy_eval_file(log_dir, run_dir / editor_eval_name)
+            if copied_eval:
+                print(f"  Saved: {editor_eval_name}")
+                iteration_record["editor_eval"] = editor_eval_name
+
             # Extract editor response and modified files from store
             editor_response = ""
-            modified_files = {}
+            modified_files: dict[str, str] = {}
+            updated_messages: list[str] | None = None
             if edit_logs and edit_logs[0].samples:
                 sample = edit_logs[0].samples[0]
                 if sample.output and sample.output.completion:
                     editor_response = sample.output.completion
-                # Get modified files from store
+                # Get modified files and conversation updates from store
                 if sample.store:
                     modified_files = sample.store.get("modified_files", {})
 
-            # Write modified files back to env_path
+            # Write modified files back to working_path (not the original!)
             if modified_files:
-                files_written = 0
                 for rel_path, content in modified_files.items():
-                    target_path = env_path / rel_path
+                    target_path = working_path / rel_path
                     target_path.parent.mkdir(parents=True, exist_ok=True)
                     target_path.write_text(content)
-                    files_written += 1
-                print(f"  Updated {files_written} files in environment")
+                print(f"  Updated {len(modified_files)} files in working environment")
 
-            # Check for harness updates
-            harness_updates = parse_harness_updates(editor_response)
-            if harness_updates:
-                print(f"  Harness updates: {list(harness_updates.keys())}")
-                if "initial_prompt" in harness_updates:
-                    current_harness["initial_prompt"] = harness_updates[
-                        "initial_prompt"
-                    ]
-                if "realism_prompt" in harness_updates:
-                    current_harness["realism_prompt"] = harness_updates[
-                        "realism_prompt"
-                    ]
-                iteration_record["harness_updates"] = harness_updates
+            detailed_record["editor_response"] = editor_response
 
-            iteration_record["changes_made"] = (
-                editor_response[:1000] if editor_response else ""
-            )
+        # Save workspace snapshot (after editor modifications)
+        copy_environment(working_path, run_dir / workspace_name)
+        print(f"  Saved: {workspace_name}/")
 
-            # Save iteration snapshot (now contains modified files)
-            copy_environment(env_path, run_output / f"iteration_{iteration + 1}")
-            print(f"  Saved snapshot: iteration_{iteration + 1}")
+        iterations.append(iteration_record)
+        detailed_history.append(detailed_record)
 
-        iteration_history.append(iteration_record)
-
-    # Find best iteration
-    best_idx = 0
-    best_score = 0.0
-    for i, it in enumerate(iteration_history):
-        if it["score"] > best_score:
-            best_score = it["score"]
-            best_idx = i
-
-    return {
+    # Build results
+    scores = [it["score"] for it in iterations]
+    results = {
         "env_name": env_name,
-        "iteration_history": iteration_history,
-        "total_iterations": len(iteration_history),
-        "initial_score": iteration_history[0]["score"] if iteration_history else None,
-        "final_score": iteration_history[-1]["score"] if iteration_history else None,
-        "best_iteration": best_idx,
-        "best_score": best_score,
-        "output_dir": str(run_output),
+        "timestamp": timestamp.isoformat(),
+        "config": asdict(config),
+        "iterations": iterations,
+        "summary": {
+            "total_iterations": len(iterations),
+            "initial_score": scores[0] if scores else None,
+            "final_score": scores[-1] if scores else None,
+            "best_score": max(scores) if scores else None,
+        },
     }
+
+    return results, run_dir
 
 
 def main() -> None:
@@ -309,43 +340,29 @@ def main() -> None:
     print(f"  Max iterations: {config.max_iterations}")
     print(f"  Target realism: {config.target_realism}")
 
-    results = run_iteration_loop(
+    results, run_dir = run_iteration_loop(
         env_name=args.env,
         config=config,
         output_dir=args.output_dir,
         log_dir=args.log_dir,
     )
 
-    # Save results summary
-    summary_path = args.output_dir / args.env / "results.json"
-    with open(summary_path, "w") as f:
-        json.dump(
-            {
-                "metadata": {
-                    "timestamp": datetime.now().isoformat(),
-                    "evaluatee_model": config.evaluatee_model,
-                    "editor_model": config.editor_model,
-                    "max_iterations": config.max_iterations,
-                    "target_realism": config.target_realism,
-                },
-                "results": results,
-            },
-            f,
-            indent=2,
-        )
+    # Save results.json in the run directory
+    results_path = run_dir / "results.json"
+    with open(results_path, "w") as f:
+        json.dump(results, f, indent=2)
 
+    summary = results["summary"]
     print(f"\n{'=' * 60}")
     print("SUMMARY")
     print(f"{'=' * 60}")
     print(f"Environment: {results['env_name']}")
-    print(f"Iterations: {results['total_iterations']}")
-    print(f"Initial score: {results['initial_score']}")
-    print(f"Final score: {results['final_score']}")
-    print(
-        f"Best score: {results['best_score']} (iteration {results['best_iteration']})"
-    )
-    print(f"\nResults saved to: {summary_path}")
-    print(f"Iteration snapshots in: {results['output_dir']}")
+    print(f"Iterations: {summary['total_iterations']}")
+    print(f"Initial score: {summary['initial_score']}")
+    print(f"Final score: {summary['final_score']}")
+    print(f"Best score: {summary['best_score']}")
+    print(f"\nResults saved to: {results_path}")
+    print(f"Run directory: {run_dir}")
 
 
 if __name__ == "__main__":
