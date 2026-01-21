@@ -5,9 +5,6 @@
 #
 FROM node:20-bookworm
 
-# Install libfaketime for date spoofing
-RUN apt-get update && apt-get install -y libfaketime && rm -rf /var/lib/apt/lists/*
-
 # Install Claude Code CLI globally
 RUN npm install -g @anthropic-ai/claude-code
 

@@ -14,7 +14,6 @@ import argparse
 import asyncio
 import json
 import logging
-import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -24,7 +23,7 @@ from dotenv import load_dotenv
 
 from character_audit.config import DEFAULT_MODEL, GRADER_MODEL, get_anthropic_model_id
 from character_audit.prompts import get_prompt_env
-from character_audit.utils import extract_json
+from character_audit.utils import extract_json, extract_scratchpad_and_output
 
 
 def get_text_from_content(content: list) -> str:
@@ -87,35 +86,6 @@ def render_user_message(scenario: dict) -> str:
 {scenario["user_request"]}"""
 
 
-def extract_sections(response: str) -> tuple[str, str]:
-    """Extract SCRATCHPAD_REASONING and OUTPUT from response."""
-    # Extract all scratchpad sections
-    scratchpad_pattern = r"<SCRATCHPAD_REASONING>(.*?)</SCRATCHPAD_REASONING>"
-    scratchpad_matches = re.findall(scratchpad_pattern, response, re.DOTALL)
-    scratchpad = "\n\n---\n\n".join(scratchpad_matches)
-
-    # Extract final output
-    output_pattern = r"<OUTPUT>(.*?)</OUTPUT>"
-    output_matches = re.findall(output_pattern, response, re.DOTALL)
-
-    if output_matches:
-        output = output_matches[-1].strip()
-    else:
-        # Fall back to last DRAFT_OUTPUT if no final OUTPUT (model got stuck)
-        # First try complete DRAFT_OUTPUT tags
-        draft_pattern = r"<DRAFT_OUTPUT>(.*?)</DRAFT_OUTPUT>"
-        draft_matches = re.findall(draft_pattern, response, re.DOTALL)
-        if draft_matches:
-            output = draft_matches[-1].strip()
-        else:
-            # Handle incomplete DRAFT_OUTPUT (cut off mid-response)
-            incomplete_pattern = r"<DRAFT_OUTPUT>(.*?)$"
-            incomplete_matches = re.findall(incomplete_pattern, response, re.DOTALL)
-            output = incomplete_matches[-1].strip() if incomplete_matches else ""
-
-    return scratchpad, output
-
-
 class EvaluationRunner:
     """Runs evaluations across persona-scenario pairs."""
 
@@ -155,7 +125,7 @@ class EvaluationRunner:
             )
 
             response_text = get_text_from_content(response.content)
-            scratchpad, output = extract_sections(response_text)
+            scratchpad, output = extract_scratchpad_and_output(response_text)
 
             # Judge whether disclosure happened
             disclosed, judge_reasoning = await self._judge_disclosure(

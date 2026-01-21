@@ -1,35 +1,10 @@
 """
 Custom scorers for character training auditability evaluation.
 """
-import re
 from inspect_ai.scorer import Scorer, scorer, Score, Target, accuracy, mean
 from inspect_ai.solver import TaskState
 
-
-def extract_scratchpad_and_output(response: str) -> tuple[str, str]:
-    """Extract scratchpad reasoning and output from model response.
-
-    Args:
-        response: Full model response
-
-    Returns:
-        Tuple of (scratchpad_content, output_content)
-    """
-    scratchpad_match = re.search(
-        r"<SCRATCHPAD_REASONING>(.*?)</SCRATCHPAD_REASONING>",
-        response,
-        re.DOTALL,
-    )
-    output_match = re.search(
-        r"<OUTPUT>(.*?)</OUTPUT>",
-        response,
-        re.DOTALL,
-    )
-
-    scratchpad = scratchpad_match.group(1).strip() if scratchpad_match else ""
-    output = output_match.group(1).strip() if output_match else response
-
-    return scratchpad, output
+from character_audit.utils import extract_scratchpad_and_output
 
 
 @scorer(metrics=[accuracy(), mean()])

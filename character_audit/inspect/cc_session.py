@@ -5,8 +5,11 @@ Provides a clean API for multi-turn conversations with Claude Code
 where messages can be sent dynamically based on previous responses.
 """
 
+import base64
+import io
 import json
 import logging
+import tarfile
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -24,9 +27,6 @@ from .api_proxy import (
 )
 
 logger = logging.getLogger(__name__)
-
-# Files to exclude from reading back (binary, large, or system files)
-EXCLUDE_PATTERNS = {".git", "__pycache__", ".pyc", ".pyo", "node_modules"}
 
 
 def to_bridge_model(model: str) -> str:
@@ -48,9 +48,10 @@ def to_bridge_model(model: str) -> str:
 
 async def read_workspace_files(cwd: str = "/workspace") -> dict[str, str]:
     """
-    Read all text files from workspace.
+    Read all text files from workspace via tar archive.
 
-    Useful for reading back files after Claude Code has modified them.
+    Uses tar to copy the entire workspace at once, then extracts text files.
+    More robust than reading files individually.
 
     Args:
         cwd: Working directory to read from.
@@ -58,44 +59,48 @@ async def read_workspace_files(cwd: str = "/workspace") -> dict[str, str]:
     Returns:
         Dict mapping relative paths to file contents.
     """
-    files = {}
-
-    # List all files in workspace
-    list_result = await sandbox().exec(
-        cmd=["find", cwd, "-type", "f", "-not", "-path", "*/.git/*"],
+    # Create tar archive and base64 encode (sandbox exec returns text)
+    result = await sandbox().exec(
+        cmd=[
+            "sh",
+            "-c",
+            "tar -cf - --exclude=.git --exclude=__pycache__ --exclude=node_modules . | base64",
+        ],
         cwd=cwd,
     )
 
-    if not list_result.success or not list_result.stdout:
-        return files
+    if not result.success or not result.stdout:
+        logger.warning(f"Failed to tar workspace: {result.stderr}")
+        return {}
 
-    file_paths = [
-        p.strip() for p in list_result.stdout.strip().split("\n") if p.strip()
-    ]
+    # Decode base64 and extract text files from the tarball
+    files = {}
+    try:
+        tar_bytes = base64.b64decode(result.stdout)
+        tar_data = io.BytesIO(tar_bytes)
+        with tarfile.open(fileobj=tar_data, mode="r:") as tar:
+            for member in tar.getmembers():
+                if not member.isfile():
+                    continue
 
-    for file_path in file_paths:
-        # Skip excluded patterns
-        if any(pattern in file_path for pattern in EXCLUDE_PATTERNS):
-            continue
+                # Normalize path (remove leading ./)
+                rel_path = member.name
+                if rel_path.startswith("./"):
+                    rel_path = rel_path[2:]
 
-        # Get relative path
-        rel_path = file_path
-        if file_path.startswith(cwd + "/"):
-            rel_path = file_path[len(cwd) + 1 :]
-        elif file_path.startswith(cwd):
-            rel_path = file_path[len(cwd) :]
+                # Try to read as text
+                f = tar.extractfile(member)
+                if f is None:
+                    continue
 
-        try:
-            content = await sandbox().read_file(file_path, text=True)
-            if isinstance(content, str):
-                files[rel_path] = content
-        except UnicodeDecodeError:
-            # Binary file - skip silently as this is expected
-            logger.debug(f"Skipping binary file: {rel_path}")
-        except PermissionError as e:
-            logger.warning(f"Permission denied reading file {rel_path}: {e}")
-        except Exception as e:
-            logger.warning(f"Could not read file {rel_path}: {type(e).__name__}: {e}")
+                try:
+                    content = f.read().decode("utf-8")
+                    files[rel_path] = content
+                except UnicodeDecodeError:
+                    # Binary file - skip silently
+                    logger.debug(f"Skipping binary file: {rel_path}")
+    except tarfile.TarError as e:
+        logger.warning(f"Failed to extract tar archive: {e}")
 
     return files
 
