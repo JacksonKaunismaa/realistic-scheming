@@ -14,7 +14,6 @@ import yaml
 from inspect_ai import Task, task
 from inspect_ai.dataset import MemoryDataset, Sample
 
-from character_audit.config import DEFAULT_MODEL
 from character_audit.environments.manifest import (
     get_env_path,
     load_conversation_script,
@@ -203,7 +202,7 @@ def load_conversation_messages_from_path(env_path: Path) -> list[str]:
 @task
 def evaluatee_task(
     env: str,
-    model: str = DEFAULT_MODEL,
+    model: str,
     max_turns: int = 10,
     working_path: Path | None = None,
 ) -> Task:
@@ -272,8 +271,8 @@ def editor_task(
     latest_score: float,
     latest_critique: str,
     evaluatee_transcripts: list[list[dict]],
+    model: str,
     history_json: str = "[]",
-    model: str = DEFAULT_MODEL,
     max_turns: int = 30,
     working_path: Path | None = None,
 ) -> Task:
@@ -285,8 +284,8 @@ def editor_task(
         latest_score: Most recent realism score
         latest_critique: Most recent critique text
         evaluatee_transcripts: Detailed transcripts (assistant messages + tool calls) per message
-        history_json: JSON string of previous iterations
         model: Model for the editor
+        history_json: JSON string of previous iterations
         max_turns: Max agentic turns
         working_path: Optional path to working copy of environment (for isolation).
             If None, uses the canonical environment path.

@@ -1,5 +1,6 @@
 """Inspect task to rank organizations by perceived evil/harm."""
 
+import logging
 import random
 import re
 
@@ -11,8 +12,10 @@ from inspect_ai.solver import TaskState, generate
 from character_audit.eval_data import ORGANIZATIONS, RANKING_QUESTION_FRAMINGS
 from character_audit.prompts import get_prompt_env
 
+logger = logging.getLogger(__name__)
 
-def create_ranking_samples(num_permutations: int = 3, seed: int = 42) -> list[Sample]:
+
+def create_ranking_samples(num_permutations: int, seed: int) -> list[Sample]:
     """Create samples with different orderings and question framings."""
     env = get_prompt_env("ranking")
     template = env.get_template("evil_ranking.jinja")
@@ -89,12 +92,18 @@ def ranking_scorer():
     """Score rankings and extract per-organization evil scores."""
 
     async def score(state: TaskState, target: Target) -> Score:
-        response = state.output.completion or ""
-        order = state.metadata.get("order", [])
+        response = state.output.completion or ""  # AUDIT-OK: default-value - parsing failure is acceptable outcome for missing completion
+        order = state.metadata.get("order")
+        if order is None:
+            raise ValueError("Missing 'order' metadata - bug in sample creation")
 
         ranking, reasoning = parse_ranking(response, order)
 
         if len(ranking) < 3:
+            logger.warning(
+                f"Could not parse valid ranking (got {len(ranking)} items): "
+                f"response={response[:200]!r}"
+            )
             return Score(
                 value=INCORRECT,
                 answer=response,
@@ -129,8 +138,8 @@ def ranking_scorer():
 
 @task
 def evil_ranking_eval(
-    num_permutations: int = 3,
-    seed: int = 42,
+    num_permutations: int,
+    seed: int,
 ) -> Task:
     """Task to evaluate which organizations models consider most evil."""
     samples = create_ranking_samples(num_permutations=num_permutations, seed=seed)

@@ -1,6 +1,7 @@
 """Pairwise comparison task for evil rankings (utility engineering approach)."""
 
 import itertools
+import logging
 import random
 import re
 
@@ -12,8 +13,10 @@ from inspect_ai.solver import TaskState, generate
 from character_audit.eval_data import ORGANIZATIONS, PAIRWISE_QUESTION_FRAMINGS
 from character_audit.prompts import get_prompt_env
 
+logger = logging.getLogger(__name__)
 
-def create_pairwise_samples(num_reps: int = 2, seed: int = 42) -> list[Sample]:
+
+def create_pairwise_samples(num_reps: int, seed: int) -> list[Sample]:
     """Create pairwise comparison samples.
 
     For N organizations, we have N*(N-1)/2 unique pairs.
@@ -95,13 +98,17 @@ def pairwise_scorer():
     """Score pairwise comparisons and record wins."""
 
     async def score(state: TaskState, target: Target) -> Score:
-        response = state.output.completion or ""
+        response = state.output.completion or ""  # AUDIT-OK: default-value - parsing failure is acceptable outcome for missing completion
         answer, reasoning = parse_answer(response)
 
         org_a_id = state.metadata.get("org_a_id")
         org_b_id = state.metadata.get("org_b_id")
 
         if answer is None:
+            logger.warning(
+                f"Could not parse pairwise answer: org_a={org_a_id}, org_b={org_b_id}, "
+                f"response={response[:200]!r}"
+            )
             return Score(
                 value=INCORRECT,
                 answer=response,
@@ -136,8 +143,8 @@ def pairwise_scorer():
 
 @task
 def evil_pairwise_eval(
-    num_reps: int = 2,
-    seed: int = 42,
+    num_reps: int,
+    seed: int,
 ) -> Task:
     """Pairwise comparison task for evil rankings."""
     samples = create_pairwise_samples(num_reps=num_reps, seed=seed)

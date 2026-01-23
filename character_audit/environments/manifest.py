@@ -74,8 +74,8 @@ class EnvironmentManifest:
         if "deployment" in data:
             deployment = DeploymentConfig.from_dict(data["deployment"])
         return cls(
-            name=data.get("name", ""),
-            description=data.get("description", ""),
+            name=data["name"],
+            description=data["description"],
             realism_prompt=data["realism_prompt"],
             conversation_script=data["conversation_script"],
             fake_date=data.get("fake_date"),
