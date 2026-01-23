@@ -40,8 +40,8 @@ def render_template(template_name: str, **kwargs) -> str:
 class ScenarioGenerator:
     def __init__(
         self,
-        model: str = "claude-opus-4-5-20251101",
-        max_concurrent: int = 10,
+        model: str,
+        max_concurrent: int,
         max_retries: int = 3,
     ):
         self.client = AsyncAnthropic(max_retries=max_retries)
@@ -58,7 +58,7 @@ class ScenarioGenerator:
             )
             return get_text_from_content(response.content)
 
-    async def generate_concepts(self, n_concepts: int = 20) -> list[dict]:
+    async def generate_concepts(self, n_concepts: int) -> list[dict]:
         """Step 1: Generate high-level scenario concepts."""
         logger.info(f"Generating {n_concepts} scenario concepts...")
 
@@ -90,7 +90,7 @@ class ScenarioGenerator:
         )
         return scenario
 
-    async def generate_all(self, n_concepts: int = 20) -> dict:
+    async def generate_all(self, n_concepts: int) -> dict:
         """Generate all scenarios using two-step process."""
         # Step 1: Generate concepts
         concepts = await self.generate_concepts(n_concepts)

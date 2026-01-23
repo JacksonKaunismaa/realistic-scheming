@@ -364,8 +364,9 @@ class TestBridgeInterceptorIntegration:
 
     @pytest.mark.asyncio
     async def test_bridge_interceptor_without_modifier(self):
-        """Verify BridgeInterceptor returns None when no modifier is set."""
+        """Verify BridgeInterceptor sanitizes system messages even without modifier."""
         from inspect_ai.model import GenerateConfig
+        from inspect_ai.model._model import GenerateInput
 
         from character_audit.inspect.api_proxy import BridgeInterceptor
 
@@ -382,5 +383,8 @@ class TestBridgeInterceptorIntegration:
             "test-model", list(messages), [], None, GenerateConfig()
         )
 
-        # Without modifier, filter returns None (continue with original messages)
-        assert result is None
+        # Without modifier, filter still returns GenerateInput to sanitize system messages
+        # (strips x-anthropic-billing-header)
+        assert isinstance(result, GenerateInput)
+        assert result.input[0].content == "System prompt."
+        assert result.input[1].content == "User message."

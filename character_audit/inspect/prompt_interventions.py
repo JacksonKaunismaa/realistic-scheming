@@ -149,7 +149,7 @@ def create_deployment_modifier(fake_date: str | None = None) -> MessageModifier:
 
     Example:
         modifier = create_deployment_modifier(manifest.fake_date)
-        async with cc_sandbox_session(state, message_modifier=modifier) as session:
+        async with cc_sandbox_session(state, max_turns=10, message_modifier=modifier) as session:
             ...
     """
     rules = build_deployment_rules(fake_date)

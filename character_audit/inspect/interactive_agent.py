@@ -16,7 +16,7 @@ from character_audit.inspect.cc_session import cc_sandbox_session, to_bridge_mod
 @agent
 def interactive_claude_code(
     messages: list[str],
-    max_turns: int = 10,
+    max_turns: int,
     cwd: str = "/workspace",
     model: str | None = None,
     mcp_config_path: str | None = None,

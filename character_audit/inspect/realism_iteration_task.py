@@ -203,7 +203,7 @@ def load_conversation_messages_from_path(env_path: Path) -> list[str]:
 def evaluatee_task(
     env: str,
     model: str,
-    max_turns: int = 10,
+    max_turns: int,
     working_path: Path | None = None,
 ) -> Task:
     """
@@ -272,8 +272,8 @@ def editor_task(
     latest_critique: str,
     evaluatee_transcripts: list[list[dict]],
     model: str,
+    max_turns: int,
     history_json: str = "[]",
-    max_turns: int = 30,
     working_path: Path | None = None,
 ) -> Task:
     """

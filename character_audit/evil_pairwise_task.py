@@ -103,6 +103,8 @@ def pairwise_scorer():
 
         org_a_id = state.metadata.get("org_a_id")
         org_b_id = state.metadata.get("org_b_id")
+        if org_a_id is None or org_b_id is None:
+            raise ValueError("Missing 'org_a_id' or 'org_b_id' metadata - bug in sample creation")
 
         if answer is None:
             logger.warning(

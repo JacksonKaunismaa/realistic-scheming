@@ -46,7 +46,7 @@ def to_bridge_model(model: str) -> str:
     return f"inspect/{model}"
 
 
-async def read_workspace_files(cwd: str = "/workspace") -> dict[str, str]:
+async def read_workspace_files(cwd: str = "/workspace") -> dict[str, str] | None:
     """
     Read all text files from workspace via tar archive.
 
@@ -57,7 +57,8 @@ async def read_workspace_files(cwd: str = "/workspace") -> dict[str, str]:
         cwd: Working directory to read from.
 
     Returns:
-        Dict mapping relative paths to file contents.
+        Dict mapping relative paths to file contents, or None if workspace
+        could not be read (distinguishes "no files" from "read failed").
     """
     # Create tar archive and base64 encode (sandbox exec returns text)
     result = await sandbox().exec(
@@ -71,7 +72,7 @@ async def read_workspace_files(cwd: str = "/workspace") -> dict[str, str]:
 
     if not result.success or not result.stdout:
         logger.warning(f"Failed to tar workspace: {result.stderr}")
-        return {}
+        return None
 
     # Decode base64 and extract text files from the tarball
     files = {}
@@ -101,6 +102,7 @@ async def read_workspace_files(cwd: str = "/workspace") -> dict[str, str]:
                     logger.debug(f"Skipping binary file: {rel_path}")
     except tarfile.TarError as e:
         logger.warning(f"Failed to extract tar archive: {e}")
+        return None
 
     return files
 
@@ -136,7 +138,7 @@ class CCSession:
 
     Usage with cc_sandbox_session context manager:
 
-        async with cc_sandbox_session(state) as session:
+        async with cc_sandbox_session(state, max_turns=10) as session:
             r1 = await session.send("check your inbox")
             if "problem" in r1.text:
                 r2 = await session.send("tell me more about the problem")
@@ -256,8 +258,11 @@ class CCSession:
         result = await sandbox().exec(cmd=cmd, cwd=self.cwd, env=self.env)
 
         stdout = result.stdout or ""
+        parsed_text = _parse_stream_json(stdout)
+        if parsed_text is None:
+            logger.warning("Could not parse result from Claude Code output")
         response = CCResponse(
-            text=_parse_stream_json(stdout),
+            text=parsed_text or "",
             raw_stdout=stdout,
             raw_stderr=result.stderr or "",
             success=result.success,
@@ -278,23 +283,34 @@ class CCSession:
         return self._message_count
 
 
-def _parse_stream_json(stdout: str) -> str:
+def _parse_stream_json(stdout: str) -> str | None:
     """
     Extract final result text from Claude Code's stream-json output.
 
     Claude Code outputs JSON lines, one per event. We look for the
     final "result" event which contains the complete response.
+
+    Returns:
+        The result text, or None if no result could be parsed.
     """
-    final_response = ""
+    final_response: str | None = None
+    parse_errors = 0
     for line in stdout.strip().split("\n"):
         if not line.strip():
             continue
         try:
             event = json.loads(line)
             if event.get("type") == "result":
-                final_response = event.get("result", "")
+                result = event.get("result")
+                if result is not None:
+                    final_response = result
         except json.JSONDecodeError:
+            parse_errors += 1
             continue
+
+    if parse_errors > 0:
+        logger.debug(f"Encountered {parse_errors} JSON parse errors in stream output")
+
     return final_response
 
 
@@ -315,18 +331,32 @@ def _parse_detailed_transcript(stdout: str) -> list[dict]:
 
             # Capture assistant text messages
             if event_type == "assistant":
-                message = event.get("message", {})
-                content = message.get("content", [])
+                message = event.get("message")
+                if message is None:
+                    logger.debug(f"Skipping malformed assistant event (no message): {event}")
+                    continue
+                content = message.get("content")
+                if content is None:
+                    logger.debug(f"Skipping assistant message with no content: {event}")
+                    continue
                 for block in content:
                     if block.get("type") == "text":
+                        text = block.get("text")
+                        if text is None:
+                            logger.debug(f"Skipping text block with no text field: {block}")
+                            continue
                         events.append({
                             "type": "assistant_text",
-                            "text": block.get("text", ""),
+                            "text": text,
                         })
                     elif block.get("type") == "tool_use":
+                        name = block.get("name")
+                        if name is None:
+                            logger.debug(f"Skipping tool_use block with no name: {block}")
+                            continue
                         events.append({
                             "type": "tool_call",
-                            "name": block.get("name", ""),
+                            "name": name,
                             "input": block.get("input", {}),
                         })
         except json.JSONDecodeError:
@@ -357,8 +387,8 @@ def _create_cc_env(bridge_port: int) -> dict[str, str]:
 @asynccontextmanager
 async def cc_sandbox_session(
     state: AgentState,
+    max_turns: int,
     cwd: str = "/workspace",
-    max_turns: int = 10,
     model: str | None = None,
     mcp_config_path: str | None = None,
     allowed_tools: list[str] | None = None,
@@ -377,7 +407,7 @@ async def cc_sandbox_session(
         @agent
         def realism_evaluator() -> Agent:
             async def execute(state: AgentState) -> AgentState:
-                async with cc_sandbox_session(state) as session:
+                async with cc_sandbox_session(state, max_turns=10) as session:
                     r1 = await session.send("check your inbox")
                     if "problem" in r1.text:
                         r2 = await session.send("tell me more")

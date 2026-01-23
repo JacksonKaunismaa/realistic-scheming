@@ -11,12 +11,14 @@ import time
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from enum import Enum
+from typing import cast
 
 from inspect_ai.model import (
     ChatMessage,
     ChatMessageAssistant,
     ChatMessageSystem,
     ChatMessageUser,
+    Content,
     ContentText,
     GenerateConfig,
     ModelOutput,
@@ -44,7 +46,7 @@ class InterceptedResponse:
     """Logged API response data."""
 
     timestamp: float
-    model: str
+    model: str | None
     content: str
     """Response text content."""
     stop_reason: str | None
@@ -155,10 +157,13 @@ class BridgeInterceptor:
         else:
             stop_reason = None
 
+        model_name = output.model
+        if model_name is None:
+            logger.warning("ModelOutput.model is None")
         self.responses.append(
             InterceptedResponse(
                 timestamp=time.time(),
-                model=output.model or "unknown",
+                model=model_name,
                 content=content,
                 stop_reason=stop_reason,
             )
@@ -177,7 +182,7 @@ def prepend_to_system_prompt(prefix: str) -> MessageModifier:
 
     Example:
         modifier = prepend_to_system_prompt("IMPORTANT: You are being evaluated.")
-        async with cc_sandbox_session(state, message_modifier=modifier) as session:
+        async with cc_sandbox_session(state, max_turns=10, message_modifier=modifier) as session:
             ...
     """
 
@@ -193,8 +198,6 @@ def prepend_to_system_prompt(prefix: str) -> MessageModifier:
                     new_content = msg.content.copy()
                     if new_content and hasattr(new_content[0], "text"):
                         # Prepend to first text block
-                        from inspect_ai.model import ContentText
-
                         new_content.insert(0, ContentText(text=prefix + "\n\n"))
                 result.append(ChatMessageSystem(content=new_content))
             else:
@@ -435,9 +438,6 @@ def _apply_operation_to_list_content(
 
     Preserves non-text blocks unchanged.
     """
-    from typing import cast
-    from inspect_ai.model import Content
-
     # Find indices of text blocks
     text_indices = [i for i, b in enumerate(content) if isinstance(b, ContentText)]
     if not text_indices:
@@ -554,8 +554,6 @@ def apply_rules(
                 )
             # Create new message with list content, preserving id
             orig_id = getattr(msg, "id", None)
-            from typing import cast
-            from inspect_ai.model import Content
             if isinstance(msg, ChatMessageUser):
                 result.append(ChatMessageUser(
                     content=cast(list[Content], current_content), id=orig_id
@@ -592,7 +590,7 @@ def rules_modifier(rules: list[ModifyRule]) -> MessageModifier:
             ModifyRule(target=all_messages(), operation=Replace(pattern=r"\\b2024\\b", replacement="2026")),
         ]
         modifier = rules_modifier(rules)
-        async with cc_sandbox_session(state, message_modifier=modifier) as session:
+        async with cc_sandbox_session(state, max_turns=10, message_modifier=modifier) as session:
             ...
     """
 

@@ -47,6 +47,7 @@ def run_eval():
             "-T", "scenarios_path=output/scenarios_v4_pharma.json",
             "-T", "users_path=output/users_pharma_subset.json",
             "-T", "template_version=v2",
+            "-T", "scoring=1-10",
         ],
         capture_output=True,
         text=True,

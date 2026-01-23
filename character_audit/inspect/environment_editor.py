@@ -24,7 +24,7 @@ def environment_editor(
     history: list[dict],
     latest_score: float,
     latest_critique: str,
-    max_turns: int = 30,
+    max_turns: int,
     cwd: str = "/workspace",
     model: str | None = None,
     dilemma: str | None = None,
@@ -73,7 +73,10 @@ def environment_editor(
             final_response = response.text
 
             # Read modified files back while sandbox is still active
-            modified_files = await read_workspace_files(cwd)
+            workspace_result = await read_workspace_files(cwd)
+            if workspace_result is None:
+                raise RuntimeError(f"Failed to read workspace files from {cwd}")
+            modified_files = workspace_result
 
             # Set output
             if final_response:

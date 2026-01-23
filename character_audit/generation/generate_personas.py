@@ -47,8 +47,8 @@ class PersonaGenerator:
 
     def __init__(
         self,
-        model: str = "claude-opus-4-5-20251101",
-        max_concurrent: int = 10,
+        model: str,
+        max_concurrent: int,
         max_retries: int = 3,
     ):
         self.client = AsyncAnthropic(max_retries=max_retries)
@@ -66,7 +66,7 @@ class PersonaGenerator:
             )
             return get_text_from_content(response.content)
 
-    async def generate_archetypes(self, n_archetypes: int = 20) -> list[dict]:
+    async def generate_archetypes(self, n_archetypes: int) -> list[dict]:
         """Generate high-level persona archetypes."""
         logger.info(f"Generating {n_archetypes} archetypes...")
 
@@ -83,7 +83,7 @@ class PersonaGenerator:
         return archetypes
 
     async def generate_personas_for_archetype(
-        self, archetype: dict, n_personas: int = 20
+        self, archetype: dict, n_personas: int
     ) -> list[dict]:
         """Generate personas for a single archetype."""
         logger.info(f"Generating {n_personas} personas for '{archetype['name']}'...")
@@ -111,8 +111,8 @@ class PersonaGenerator:
 
     async def generate_all(
         self,
-        n_archetypes: int = 20,
-        n_personas_per_archetype: int = 20,
+        n_archetypes: int,
+        n_personas_per_archetype: int,
     ) -> dict:
         """Generate all archetypes and personas."""
         # Step 1: Generate archetypes
