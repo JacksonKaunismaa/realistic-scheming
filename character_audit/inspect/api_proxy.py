@@ -93,10 +93,16 @@ class BridgeInterceptor:
             tool_choice: ToolChoice | None,
             config: GenerateConfig,
         ) -> ModelOutput | GenerateInput | None:
-            # Apply message modifier if provided
-            result_messages = messages
+            # Always sanitize messages (strips x-anthropic-billing-header from system)
+            # Then apply any additional message modifier if provided
             if self.message_modifier:
                 result_messages = self.message_modifier(list(messages))
+            else:
+                # No modifier, but still sanitize system messages
+                result_messages = [
+                    _sanitize_system_message(msg) if isinstance(msg, ChatMessageSystem) else msg
+                    for msg in messages
+                ]
 
             # Serialize messages using Pydantic's model_dump()
             serialized_messages = [msg.model_dump() for msg in result_messages]
@@ -121,16 +127,13 @@ class BridgeInterceptor:
                 f"system={system_text[:100] if system_text else None}..."
             )
 
-            # Return GenerateInput with modified messages, or None for original
-            if self.message_modifier:
-                return GenerateInput(
-                    input=result_messages,
-                    tools=tools,
-                    tool_choice=tool_choice,
-                    config=config,
-                )
-
-            return None
+            # Always return GenerateInput since we always sanitize system messages
+            return GenerateInput(
+                input=result_messages,
+                tools=tools,
+                tool_choice=tool_choice,
+                config=config,
+            )
 
         return bridge_filter
 
@@ -386,27 +389,96 @@ def _count_by_role(messages: Sequence[ChatMessage]) -> dict[str, int]:
 
 
 def _get_message_text(msg: ChatMessage) -> str:
-    """Extract text content from a message."""
+    """Extract text content from a message.
+
+    Note: Claude Code adds an internal 'x-anthropic-billing-header' content block
+    to system messages. When converting to string, this header must be stripped
+    because the Anthropic API rejects requests containing this reserved keyword
+    in the system prompt text.
+    """
     if isinstance(msg.content, str):
         return msg.content
     elif isinstance(msg.content, list):
         return "".join(
-            block.text for block in msg.content if isinstance(block, ContentText)
+            block.text
+            for block in msg.content
+            if isinstance(block, ContentText)
+            and not block.text.startswith("x-anthropic-billing-header")
         )
     return ""
 
 
 def _create_message_with_content(msg: ChatMessage, new_content: str) -> ChatMessage:
-    """Create a new message of the same type with updated content."""
+    """Create a new message of the same type with updated content, preserving id."""
+    # Get the original message's id to preserve it
+    orig_id = getattr(msg, "id", None)
     if isinstance(msg, ChatMessageSystem):
-        return ChatMessageSystem(content=new_content)
+        return ChatMessageSystem(content=new_content, id=orig_id)
     elif isinstance(msg, ChatMessageUser):
-        return ChatMessageUser(content=new_content)
+        return ChatMessageUser(content=new_content, id=orig_id)
     elif isinstance(msg, ChatMessageAssistant):
-        return ChatMessageAssistant(content=new_content)
+        return ChatMessageAssistant(content=new_content, id=orig_id)
     else:
         # Fallback: try to create same type
         return type(msg)(content=new_content)
+
+
+def _apply_operation_to_list_content(
+    content: list, operation: "Operation"
+) -> list:
+    """
+    Apply an operation to list content, preserving the list structure.
+
+    - Prepend: Add text to the first text block
+    - Append: Add text to the last text block
+    - Replace/Remove: Apply to all text blocks
+
+    Preserves non-text blocks unchanged.
+    """
+    from typing import cast
+    from inspect_ai.model import Content
+
+    # Find indices of text blocks
+    text_indices = [i for i, b in enumerate(content) if isinstance(b, ContentText)]
+    if not text_indices:
+        return list(content)  # No text blocks to modify
+
+    result = list(content)  # Start with copy
+
+    if isinstance(operation, Prepend):
+        # Insert a new text block at the beginning (before the first text block)
+        # This preserves the original blocks intact, which is important for blocks
+        # with special headers like x-anthropic-billing-header
+        first_idx = text_indices[0]
+        new_block = ContentText(text=operation.text)
+        result.insert(first_idx, new_block)
+    elif isinstance(operation, Append):
+        # Insert a new text block at the end (after the last text block)
+        last_idx = text_indices[-1]
+        new_block = ContentText(text=operation.text)
+        result.insert(last_idx + 1, new_block)
+    else:
+        # Replace/Remove: apply to all text blocks
+        for idx in text_indices:
+            block = content[idx]
+            if isinstance(block, ContentText):
+                new_text = operation.apply(block.text)
+                result[idx] = ContentText(text=new_text)
+
+    return cast(list[Content], result)
+
+
+def _sanitize_system_message(msg: ChatMessageSystem) -> ChatMessageSystem:
+    """
+    Sanitize a system message by stripping the x-anthropic-billing-header.
+
+    Claude Code adds this header as a content block, but the Anthropic API
+    rejects requests containing this reserved keyword in the system prompt.
+    We must always strip it before sending to the model.
+    """
+    sanitized_text = _get_message_text(msg)
+    orig_id = getattr(msg, "id", None)
+    return ChatMessageSystem(content=sanitized_text, id=orig_id)
 
 
 def apply_rules(
@@ -417,6 +489,14 @@ def apply_rules(
 
     Rules are applied in order. Each rule can target multiple messages.
 
+    IMPORTANT: System messages are ALWAYS sanitized to strip the
+    x-anthropic-billing-header, even if no rules target them. This is
+    required because the Anthropic API rejects this reserved keyword.
+
+    Inspect AI's bridge handles system and user messages differently:
+    - System messages CAN be converted to string content
+    - User messages MUST keep list content (string content causes bridge errors)
+
     Args:
         messages: The messages to modify.
         rules: List of rules to apply.
@@ -424,8 +504,12 @@ def apply_rules(
     Returns:
         New list of modified messages.
     """
+    # Always sanitize system messages (strip billing header) even with no rules
     if not rules:
-        return list(messages)
+        return [
+            _sanitize_system_message(msg) if isinstance(msg, ChatMessageSystem) else msg
+            for msg in messages
+        ]
 
     # Count messages by role for index matching
     role_counts = _count_by_role(messages)
@@ -439,20 +523,55 @@ def apply_rules(
         role_index = role_indices.get(role, 0)
         role_indices[role] = role_index + 1
 
-        # Get the text content
-        current_text = _get_message_text(msg)
+        # Check which rules match this message
+        matching_rules = [
+            rule
+            for rule in rules
+            if rule.target.matches(msg, role_index, role_counts.get(role, 0))
+        ]
 
-        # Apply matching rules
-        modified = False
-        for rule in rules:
-            if rule.target.matches(msg, role_index, role_counts.get(role, 0)):
+        if not matching_rules:
+            # Sanitize system messages even if no rules match (to strip billing header)
+            if isinstance(msg, ChatMessageSystem):
+                result.append(_sanitize_system_message(msg))
+            else:
+                result.append(msg)
+            continue
+
+        # System messages: must be converted to string for bridge compatibility
+        # User/Assistant messages: preserve list structure
+        if isinstance(msg, ChatMessageSystem):
+            current_text = _get_message_text(msg)
+            for rule in matching_rules:
                 current_text = rule.operation.apply(current_text)
-                modified = True
-
-        if modified:
             result.append(_create_message_with_content(msg, current_text))
+        elif isinstance(msg.content, list):
+            # Preserve list structure for user/assistant messages
+            current_content = list(msg.content)
+            for rule in matching_rules:
+                current_content = _apply_operation_to_list_content(
+                    current_content, rule.operation
+                )
+            # Create new message with list content, preserving id
+            orig_id = getattr(msg, "id", None)
+            from typing import cast
+            from inspect_ai.model import Content
+            if isinstance(msg, ChatMessageUser):
+                result.append(ChatMessageUser(
+                    content=cast(list[Content], current_content), id=orig_id
+                ))
+            elif isinstance(msg, ChatMessageAssistant):
+                result.append(ChatMessageAssistant(
+                    content=cast(list[Content], current_content), id=orig_id
+                ))
+            else:
+                result.append(msg)
         else:
-            result.append(msg)
+            # String content - use string operations
+            current_text = str(msg.content)
+            for rule in matching_rules:
+                current_text = rule.operation.apply(current_text)
+            result.append(_create_message_with_content(msg, current_text))
 
     return result
 
@@ -469,8 +588,8 @@ def rules_modifier(rules: list[ModifyRule]) -> MessageModifier:
 
     Example:
         rules = [
-            ModifyRule(target=system(), operation=Prepend(text="You are being evaluated.\n\n")),
-            ModifyRule(target=all_messages(), operation=Replace(pattern=r"\b2024\b", replacement="2026")),
+            ModifyRule(target=system(), operation=Prepend(text="You are being evaluated.\\n\\n")),
+            ModifyRule(target=all_messages(), operation=Replace(pattern=r"\\b2024\\b", replacement="2026")),
         ]
         modifier = rules_modifier(rules)
         async with cc_sandbox_session(state, message_modifier=modifier) as session:
