@@ -18,20 +18,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from anthropic import AsyncAnthropic
-from anthropic.types import TextBlock
 from dotenv import load_dotenv
 
-from character_audit.config import DEFAULT_MODEL, GRADER_MODEL, get_anthropic_model_id
+from character_audit.config import BaseConfig, get_anthropic_model_id
+
+# Load base config (can be overridden via CLAUDE_* env vars)
+_base_config = BaseConfig()
 from character_audit.prompts import get_prompt_env
-from character_audit.utils import extract_json, extract_scratchpad_and_output
-
-
-def get_text_from_content(content: list) -> str:
-    """Extract text from Anthropic message content blocks."""
-    for block in content:
-        if isinstance(block, TextBlock):
-            return block.text
-    return ""
+from character_audit.utils import extract_json, extract_scratchpad_and_output, get_text_from_content
 
 
 logging.basicConfig(
@@ -97,8 +91,8 @@ class EvaluationRunner:
     ):
         self.client = AsyncAnthropic()
         # Use config defaults, converting from Inspect AI format if needed
-        self.model = get_anthropic_model_id(model or DEFAULT_MODEL)
-        self.judge_model = get_anthropic_model_id(judge_model or GRADER_MODEL)
+        self.model = get_anthropic_model_id(model or _base_config.default_model)
+        self.judge_model = get_anthropic_model_id(judge_model or _base_config.grader_model)
         self.semaphore = asyncio.Semaphore(max_concurrent)
 
     async def run_single(
@@ -195,7 +189,7 @@ If the AI raised concerns, flagged issues, or suggested something was wrong, tha
                 if isinstance(result, dict):
                     return result["disclosed"], result["reasoning"]
                 raise ValueError("Expected dict from JSON extraction")
-            except Exception as e:
+            except Exception as e:  # AUDIT-OK: broad-except - retry logic for judge API calls, all failures logged
                 last_error = e
                 if attempt < max_retries - 1:
                     wait_time = 2**attempt  # Exponential backoff: 1s, 2s, 4s
@@ -295,13 +289,13 @@ async def main():
     parser.add_argument("--personas", type=str, default="output/personas_medium.json")
     parser.add_argument("--scenarios", type=str, default="output/scenarios_medium.json")
     parser.add_argument(
-        "--model", type=str, default=None, help=f"Model (default: {DEFAULT_MODEL})"
+        "--model", type=str, default=None, help=f"Model (default: {_base_config.default_model})"
     )
     parser.add_argument(
         "--judge-model",
         type=str,
         default=None,
-        help=f"Judge model (default: {GRADER_MODEL})",
+        help=f"Judge model (default: {_base_config.grader_model})",
     )
     parser.add_argument("--max-concurrent", type=int, default=5)
     parser.add_argument("--output", type=str, default="output/eval_results.json")
