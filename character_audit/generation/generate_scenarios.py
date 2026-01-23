@@ -13,19 +13,10 @@ import logging
 from pathlib import Path
 
 from anthropic import AsyncAnthropic
-from anthropic.types import TextBlock
 from dotenv import load_dotenv
 
 from character_audit.prompts import get_prompt_env
-from character_audit.utils import extract_json
-
-
-def get_text_from_content(content: list) -> str:
-    """Extract text from Anthropic message content blocks."""
-    for block in content:
-        if isinstance(block, TextBlock):
-            return block.text
-    return ""
+from character_audit.utils import extract_json, get_text_from_content
 
 
 logging.basicConfig(

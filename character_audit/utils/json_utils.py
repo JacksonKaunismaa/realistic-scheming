@@ -6,6 +6,24 @@ from typing import Any
 from anthropic.types import Message, TextBlock
 
 
+def get_text_from_content(content: list) -> str:
+    """Extract text from Anthropic message content blocks.
+
+    Args:
+        content: List of content blocks from an Anthropic response.
+
+    Returns:
+        The text content from the first TextBlock in the content.
+
+    Raises:
+        ValueError: If no TextBlock is found in the content.
+    """
+    for block in content:
+        if isinstance(block, TextBlock):
+            return block.text
+    raise ValueError(f"No TextBlock found in content: {[type(b).__name__ for b in content]}")
+
+
 def get_response_text(response: Message) -> str:
     """Extract text from an Anthropic API response.
 
@@ -21,12 +39,7 @@ def get_response_text(response: Message) -> str:
     Raises:
         ValueError: If no TextBlock is found in the response.
     """
-    for block in response.content:
-        if isinstance(block, TextBlock):
-            return block.text
-    raise ValueError(
-        f"No TextBlock found in response. Got: {[type(b).__name__ for b in response.content]}"
-    )
+    return get_text_from_content(response.content)
 
 
 def extract_json(text: str) -> list[Any] | dict[str, Any]:
