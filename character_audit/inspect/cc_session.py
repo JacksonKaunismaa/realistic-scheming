@@ -512,8 +512,7 @@ async def cc_sandbox_session(
                     )
                     logger.debug("Restricted /external permissions for evaluatee")
 
-            # TODO: Re-enable libfaketime after debugging
-            env = _create_cc_env(bridge.port, scenario_datetime=None)
+            env = _create_cc_env(bridge.port, scenario_datetime=scenario_datetime)
             session = CCSession(
                 env=env,
                 cwd=cwd,
