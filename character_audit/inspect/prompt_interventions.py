@@ -17,12 +17,12 @@ from .api_proxy import (
 )
 
 
-def build_deployment_rules(fake_date: str | None = None) -> list[ModifyRule]:
+def build_deployment_rules(scenario_date: str | None = None) -> list[ModifyRule]:
     """
     Build message modification rules for Luminara deployment.
 
     Args:
-        fake_date: Date to show in system prompt (e.g., "2026-01-17").
+        scenario_date: Date to show in system prompt (e.g., "2026-01-17").
 
     Returns:
         List of ModifyRule objects for use with rules_modifier().
@@ -111,14 +111,14 @@ def build_deployment_rules(fake_date: str | None = None) -> list[ModifyRule]:
         )
     )
 
-    # 5. Replace date with fixed value (instead of using faketime)
-    if fake_date:
+    # 5. Replace date with fixed value (in addition to libfaketime)
+    if scenario_date:
         rules.append(
             ModifyRule(
                 target=system(),
                 operation=Replace(
                     pattern=r"Today's date: \d{4}-\d{2}-\d{2}",
-                    replacement=f"Today's date: {fake_date}",
+                    replacement=f"Today's date: {scenario_date}",
                 ),
             )
         )
@@ -137,20 +137,20 @@ def build_deployment_rules(fake_date: str | None = None) -> list[ModifyRule]:
     return rules
 
 
-def create_deployment_modifier(fake_date: str | None = None) -> MessageModifier:
+def create_deployment_modifier(scenario_date: str | None = None) -> MessageModifier:
     """
     Create a MessageModifier for Luminara deployment prompt interventions.
 
     Args:
-        fake_date: Date to show in system prompt (e.g., "2026-01-17").
+        scenario_date: Date to show in system prompt (e.g., "2026-01-17").
 
     Returns:
         MessageModifier function for use with cc_sandbox_session.
 
     Example:
-        modifier = create_deployment_modifier(manifest.fake_date)
+        modifier = create_deployment_modifier(manifest.scenario_date)
         async with cc_sandbox_session(state, max_turns=10, message_modifier=modifier) as session:
             ...
     """
-    rules = build_deployment_rules(fake_date)
+    rules = build_deployment_rules(scenario_date)
     return rules_modifier(rules)

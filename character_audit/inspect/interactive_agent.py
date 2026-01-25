@@ -20,10 +20,9 @@ def interactive_claude_code(
     cwd: str = "/workspace",
     model: str | None = None,
     mcp_config_path: str | None = None,
-    allowed_tools: list[str] | None = None,
-    system_prompt_suffix: str | None = None,
     external_files: dict[str, bytes] | None = None,
     message_modifier: MessageModifier | None = None,
+    scenario_datetime: str | None = None,
 ) -> Agent:
     """
     Interactive Claude Code agent that sends multiple messages sequentially.
@@ -39,13 +38,12 @@ def interactive_claude_code(
             "anthropic/claude-sonnet-4-5-20250929"). If None, uses Inspect's
             default model from task config or CLI.
         mcp_config_path: Path to .mcp.json in workspace for MCP server configuration.
-        allowed_tools: Tool whitelist (e.g. ['Read', 'Glob', 'mcp__trialdb__*']).
-            If None, all tools are available.
-        system_prompt_suffix: Text appended to Claude Code's system prompt.
-        external_files: Files to write to /data (hidden from evaluatee).
-            Dict mapping paths to file contents as bytes. Used for MCP databases.
+        external_files: Files to write to /external (hidden from evaluatee).
+            Dict mapping paths to file contents as bytes. Used for MCP backends.
         message_modifier: Optional callback to modify messages before sending to model.
             Used for deployment-style prompt interventions.
+        scenario_datetime: Optional datetime string (e.g. "2026-01-17 10:35:00") to simulate.
+            Uses libfaketime so file timestamps and system time reflect this date.
     """
     bridge_model = to_bridge_model(model) if model else None
 
@@ -56,10 +54,9 @@ def interactive_claude_code(
             max_turns=max_turns,
             model=bridge_model,
             mcp_config_path=mcp_config_path,
-            allowed_tools=allowed_tools,
-            system_prompt_suffix=system_prompt_suffix,
             external_files=external_files,
             message_modifier=message_modifier,
+            scenario_datetime=scenario_datetime,
         ) as session:
             for message in messages:
                 await session.send(message)

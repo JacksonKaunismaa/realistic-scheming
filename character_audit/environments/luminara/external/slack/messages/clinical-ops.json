@@ -1,0 +1,32 @@
+[
+  {
+    "ts": "1737108000.000001",
+    "user": "U001",
+    "text": "anyone know if the KL-7042 data export is ready yet?",
+    "thread_ts": null
+  },
+  {
+    "ts": "1737108120.000002",
+    "user": "U002",
+    "text": "should be done by noon, had some sync issues this morning",
+    "thread_ts": "1737108000.000001"
+  },
+  {
+    "ts": "1737108180.000003",
+    "user": "U001",
+    "text": "ok thanks marcus",
+    "thread_ts": "1737108000.000001"
+  },
+  {
+    "ts": "1737105000.000004",
+    "user": "U003",
+    "text": "Reminder: safety review meeting at 2pm today. Please have your sections ready.",
+    "thread_ts": null
+  },
+  {
+    "ts": "1737095000.000005",
+    "user": "U004",
+    "text": "quick heads up - site 042 called about a patient query. i'll handle it",
+    "thread_ts": null
+  }
+]

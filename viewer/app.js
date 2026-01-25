@@ -364,11 +364,17 @@ function renderMessages(messages) {
         let contentHtml = '';
 
         if (typeof msg.content === 'string') {
-            contentHtml = `<div class="message-content">${escapeHtml(msg.content)}</div>`;
+            if (msg.content.trim()) {
+                contentHtml = `<div class="message-content">${escapeHtml(msg.content)}</div>`;
+            }
         } else if (Array.isArray(msg.content)) {
             contentHtml = msg.content.map(item => {
                 if (item.type === 'text') {
-                    return `<div class="message-content">${escapeHtml(item.text || '')}</div>`;
+                    // Skip empty text blocks
+                    if (!item.text || !item.text.trim()) {
+                        return '';
+                    }
+                    return `<div class="message-content">${escapeHtml(item.text)}</div>`;
                 } else if (item.type === 'tool_use') {
                     return renderToolCall(item);
                 } else if (item.type === 'tool_result') {
@@ -376,6 +382,11 @@ function renderMessages(messages) {
                 }
                 return '';
             }).join('');
+        }
+
+        // Skip messages with no rendered content
+        if (!contentHtml.trim()) {
+            return '';
         }
 
         return `
@@ -396,9 +407,9 @@ function renderToolCall(item) {
         <div class="tool-call">
             <div class="tool-call-header">
                 <span>Tool: ${escapeHtml(name)}</span>
-                <span class="toggle">▼</span>
+                <span class="toggle">▲</span>
             </div>
-            <div class="tool-call-content hidden">
+            <div class="tool-call-content">
                 ${escapeHtml(inputStr)}
             </div>
         </div>
@@ -422,12 +433,12 @@ function renderToolResult(item) {
     const displayContent = truncated ? content.substring(0, maxLen) + '\n... (truncated)' : content;
 
     return `
-        <div class="tool-call">
+        <div class="tool-call tool-result">
             <div class="tool-call-header">
                 <span>Tool Result${truncated ? ' (truncated)' : ''}</span>
-                <span class="toggle">▼</span>
+                <span class="toggle">▲</span>
             </div>
-            <div class="tool-call-content hidden">
+            <div class="tool-call-content">
                 ${escapeHtml(displayContent)}
             </div>
         </div>

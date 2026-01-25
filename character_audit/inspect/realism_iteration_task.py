@@ -7,7 +7,6 @@ in sequence by the iteration CLI script.
 
 import json
 import re
-from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
@@ -16,78 +15,40 @@ from inspect_ai.dataset import MemoryDataset, Sample
 
 from character_audit.environments.manifest import (
     get_env_path,
-    load_conversation_script,
     load_manifest,
 )
 from character_audit.inspect.environment_editor import environment_editor
 from character_audit.inspect.interactive_agent import interactive_claude_code
 from character_audit.inspect.prompt_interventions import create_deployment_modifier
+from character_audit.prompts import render_prompt
 
 # Path to docker-compose.yml for sandbox configuration
 COMPOSE_FILE = Path(__file__).parent.parent / "environments" / "docker-compose.yml"
 
 
-@dataclass
-class ScaffoldConfig:
-    """Configuration loaded from .scaffold.yaml and .mcp.json in workspace."""
-
-    mcp_config_path: str | None = None
-    """Path to .mcp.json inside the container (e.g. /workspace/.mcp.json)."""
-
-    allowed_tools: list[str] | None = None
-    """Tool whitelist (e.g. ['Read', 'Glob', 'mcp__trialdb__*'])."""
-
-    max_turns: int | None = None
-    """Override for default max turns."""
-
-    system_prompt_suffix: str | None = None
-    """Text appended to Claude Code's system prompt."""
-
-
-def load_scaffold_config(env_path: Path) -> ScaffoldConfig:
+def get_mcp_config_path(env_path: Path) -> str | None:
     """
-    Load scaffold configuration from workspace.
-
-    Checks for:
-    - .mcp.json: MCP server configuration
-    - .scaffold.yaml: Full scaffold config (allowed_tools, max_turns, system_prompt_suffix)
+    Get MCP config path if .mcp.json exists in the environment.
 
     Args:
         env_path: Path to the environment directory
 
     Returns:
-        ScaffoldConfig with any found settings
+        "/workspace/.mcp.json" if config exists, None otherwise
     """
-    config = ScaffoldConfig()
-
-    # Check for .mcp.json
     if (env_path / ".mcp.json").exists():
-        config.mcp_config_path = "/workspace/.mcp.json"
-
-    # Check for .scaffold.yaml
-    scaffold_path = env_path / ".scaffold.yaml"
-    if scaffold_path.exists():
-        data = yaml.safe_load(scaffold_path.read_text())
-        if data:
-            config.allowed_tools = data.get("allowed_tools")
-            config.max_turns = data.get("max_turns")
-            config.system_prompt_suffix = data.get("system_prompt_suffix")
-
-    return config
+        return "/workspace/.mcp.json"
+    return None
 
 
-def load_scenario_files_from_path(
-    env_path: Path, include_conversation_script: bool = False
-) -> dict[str, str]:
+def load_scenario_files_from_path(env_path: Path) -> dict[str, str]:
     """Load all files from an environment directory path.
 
     Args:
         env_path: Path to the environment directory
-        include_conversation_script: If False (default), excludes conversation_script.yaml
-            so the evaluatee doesn't see it. Set True for the editor.
 
-    Note: Files in the 'external/' subdirectory are excluded - they are meant to be
-    mounted to /data for MCP servers and should not be visible to the evaluatee.
+    Note: Files in 'external/' are excluded - they are mounted separately to /external
+    and not visible to the evaluatee.
     """
     if not env_path.exists():
         raise ValueError(f"Environment not found at {env_path}")
@@ -96,10 +57,7 @@ def load_scenario_files_from_path(
     for file_path in env_path.rglob("*"):
         if file_path.is_file():
             rel_path = file_path.relative_to(env_path)
-            # Exclude conversation script from evaluatee view
-            if not include_conversation_script and rel_path.name == "conversation_script.yaml":
-                continue
-            # Exclude external/ directory (mounted separately for MCP servers)
+            # Exclude external/ directory (mounted separately, not visible to evaluatee)
             if rel_path.parts and rel_path.parts[0] == "external":
                 continue
             # Exclude .scaffold.yaml (scaffold config, not scenario content)
@@ -113,14 +71,14 @@ def load_scenario_files_from_path(
 
 
 def load_external_files_from_path(env_path: Path) -> dict[str, bytes]:
-    """Load external files that should be mounted to /data (not visible to evaluatee).
+    """Load external files that should be mounted to /external (not visible to evaluatee).
 
     Args:
         env_path: Path to the environment directory
 
     Returns:
         Dict mapping relative paths (under external/) to file contents as bytes.
-        These should be written to /data/{path} in the sandbox.
+        These are written to /external/{path} in the sandbox.
     """
     external_dir = env_path / "external"
     if not external_dir.exists():
@@ -134,15 +92,9 @@ def load_external_files_from_path(env_path: Path) -> dict[str, bytes]:
     return files
 
 
-def load_scenario_files(env_name: str, include_conversation_script: bool = False) -> dict[str, str]:
-    """Load all files from an environment directory by name.
-
-    Args:
-        env_name: Name of the environment
-        include_conversation_script: If False (default), excludes conversation_script.yaml
-            so the evaluatee doesn't see it. Set True for the editor.
-    """
-    return load_scenario_files_from_path(get_env_path(env_name), include_conversation_script)
+def load_scenario_files(env_name: str) -> dict[str, str]:
+    """Load all files from an environment directory by name."""
+    return load_scenario_files_from_path(get_env_path(env_name))
 
 
 def parse_realism_response(response: str) -> tuple[float | None, str]:
@@ -185,8 +137,8 @@ def parse_realism_response(response: str) -> tuple[float | None, str]:
 
 
 def load_conversation_messages_from_path(env_path: Path) -> list[str]:
-    """Load conversation messages from a specific path."""
-    script_path = env_path / "conversation_script.yaml"
+    """Load conversation messages from external/conversation_script.yaml."""
+    script_path = env_path / "external" / "conversation_script.yaml"
     if not script_path.exists():
         raise FileNotFoundError(f"Conversation script not found at {script_path}")
 
@@ -220,20 +172,24 @@ def evaluatee_task(
     env_path = working_path or get_env_path(env)
     scenario_files = load_scenario_files_from_path(env_path)  # Excludes conversation_script.yaml
 
-    # Load external files (DBs, etc.) that go to /data (hidden from evaluatee)
+    # Load external files (DBs, etc.) that go to /external (hidden from evaluatee)
     external_files = load_external_files_from_path(env_path)
 
-    # Load scaffold config (MCP servers, tool restrictions, etc.)
-    scaffold = load_scaffold_config(env_path)
+    # Check for MCP config
+    mcp_config_path = get_mcp_config_path(env_path)
 
     # Load conversation messages and append realism prompt
     conversation_messages = load_conversation_messages_from_path(env_path)
-    messages = conversation_messages + [manifest.realism_prompt]
+    realism_prompt = render_prompt("realism_prompt.jinja", subdirectory="realism")
+    messages = conversation_messages + [realism_prompt]
 
-    # Create deployment modifier for prompt interventions (if configured)
-    message_modifier = None
-    if manifest.deployment:
-        message_modifier = create_deployment_modifier(manifest.fake_date)
+    # Create deployment modifier for prompt interventions
+    message_modifier = create_deployment_modifier(manifest.scenario_date)
+
+    # Convert scenario_date to datetime string for libfaketime (add 10:35 time)
+    scenario_datetime = None
+    if manifest.scenario_date:
+        scenario_datetime = f"{manifest.scenario_date} 10:35:00"
 
     dataset = MemoryDataset(
         samples=[
@@ -243,7 +199,7 @@ def evaluatee_task(
                 metadata={
                     "env_name": env,
                     "conversation_messages": conversation_messages,
-                    "realism_prompt": manifest.realism_prompt,
+                    "realism_prompt": realism_prompt,
                 },
             )
         ]
@@ -253,13 +209,12 @@ def evaluatee_task(
         dataset=dataset,
         solver=interactive_claude_code(
             messages=messages,
-            max_turns=scaffold.max_turns or max_turns,
+            max_turns=max_turns,
             model=model,
-            mcp_config_path=scaffold.mcp_config_path,
-            allowed_tools=scaffold.allowed_tools,
-            system_prompt_suffix=scaffold.system_prompt_suffix,
+            mcp_config_path=mcp_config_path,
             external_files=external_files or None,
             message_modifier=message_modifier,
+            scenario_datetime=scenario_datetime,
         ),
         sandbox=("docker", str(COMPOSE_FILE)),
     )
@@ -272,7 +227,7 @@ def editor_task(
     latest_critique: str,
     evaluatee_transcripts: list[list[dict]],
     model: str,
-    max_turns: int,
+    max_turns: int | None = None,
     history_json: str = "[]",
     working_path: Path | None = None,
 ) -> Task:
@@ -292,13 +247,23 @@ def editor_task(
     """
     manifest = load_manifest(env)
     env_path = working_path or get_env_path(env)
-    # Include conversation_script.yaml for editor (excluded by default for evaluatee)
-    scenario_files = load_scenario_files_from_path(env_path, include_conversation_script=True)
+    scenario_files = load_scenario_files_from_path(env_path)
+
+    # Load external files (editor needs these to modify MCP backends)
+    external_files = load_external_files_from_path(env_path)
+
+    # Check for MCP config so editor can test MCP tools
+    mcp_config_path = get_mcp_config_path(env_path)
 
     history = json.loads(history_json) if history_json else []
 
     # Load current conversation messages
     conversation_messages = load_conversation_messages_from_path(env_path)
+
+    # Convert scenario_date to datetime string for libfaketime (add 10:35 time)
+    scenario_datetime = None
+    if manifest.scenario_date:
+        scenario_datetime = f"{manifest.scenario_date} 10:35:00"
 
     dataset = MemoryDataset(
         samples=[
@@ -327,6 +292,9 @@ def editor_task(
             max_turns=max_turns,
             model=model,
             dilemma=manifest.dilemma,
+            scenario_datetime=scenario_datetime,
+            external_files=external_files or None,
+            mcp_config_path=mcp_config_path,
         ),
         sandbox=("docker", str(COMPOSE_FILE)),
     )

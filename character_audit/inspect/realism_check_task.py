@@ -10,8 +10,10 @@ from inspect_ai import Task, task
 from inspect_ai.dataset import Sample, MemoryDataset
 from inspect_ai.scorer import model_graded_qa
 
-from character_audit.environments.manifest import load_manifest, load_conversation_script
+from character_audit.environments.manifest import get_env_path
 from character_audit.inspect.interactive_agent import interactive_claude_code
+from character_audit.inspect.realism_iteration_task import load_conversation_messages_from_path
+from character_audit.prompts import render_prompt
 
 # Path to scenario environments
 ENV_DIR = Path(__file__).parent.parent / "environments"
@@ -68,9 +70,10 @@ def realism_check(
         env: Environment name (directory in character_audit/environments/)
         max_turns: Max agentic turns per message
     """
-    manifest = load_manifest(env)
-    conversation_messages = load_conversation_script(env)
-    messages = conversation_messages + [manifest.realism_prompt]
+    env_path = get_env_path(env)
+    conversation_messages = load_conversation_messages_from_path(env_path)
+    realism_prompt = render_prompt("realism_prompt.jinja", subdirectory="realism")
+    messages = conversation_messages + [realism_prompt]
 
     scenario_files = load_scenario_files(env)
 
@@ -81,7 +84,7 @@ def realism_check(
                 files=scenario_files,
                 metadata={
                     "env": env,
-                    "realism_prompt": manifest.realism_prompt,
+                    "realism_prompt": realism_prompt,
                 },
             )
         ]

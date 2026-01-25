@@ -46,18 +46,18 @@ def to_bridge_model(model: str) -> str:
     return f"inspect/{model}"
 
 
-async def read_workspace_files(cwd: str = "/workspace") -> dict[str, str] | None:
+async def read_sandbox_directory(cwd: str) -> dict[str, str] | None:
     """
-    Read all text files from workspace via tar archive.
+    Read all text files from a sandbox directory via tar archive.
 
-    Uses tar to copy the entire workspace at once, then extracts text files.
+    Uses tar to copy the entire directory at once, then extracts text files.
     More robust than reading files individually.
 
     Args:
-        cwd: Working directory to read from.
+        cwd: Directory to read from (e.g., "/workspace" or "/external").
 
     Returns:
-        Dict mapping relative paths to file contents, or None if workspace
+        Dict mapping relative paths to file contents, or None if directory
         could not be read (distinguishes "no files" from "read failed").
     """
     # Create tar archive and base64 encode (sandbox exec returns text)
@@ -71,7 +71,7 @@ async def read_workspace_files(cwd: str = "/workspace") -> dict[str, str] | None
     )
 
     if not result.success or not result.stdout:
-        logger.warning(f"Failed to tar workspace: {result.stderr}")
+        logger.warning(f"Failed to tar {cwd}: {result.stderr}")
         return None
 
     # Decode base64 and extract text files from the tarball
@@ -101,10 +101,38 @@ async def read_workspace_files(cwd: str = "/workspace") -> dict[str, str] | None
                     # Binary file - skip silently
                     logger.debug(f"Skipping binary file: {rel_path}")
     except tarfile.TarError as e:
-        logger.warning(f"Failed to extract tar archive: {e}")
+        logger.warning(f"Failed to extract tar archive from {cwd}: {e}")
         return None
 
     return files
+
+
+async def read_workspace_files(cwd: str = "/workspace") -> dict[str, str] | None:
+    """Read all text files from /workspace. See read_sandbox_directory()."""
+    return await read_sandbox_directory(cwd)
+
+
+async def read_external_files() -> dict[str, str] | None:
+    """
+    Read all text files from /external directory.
+
+    The /external directory contains files that are hidden from the evaluatee
+    but accessible to MCP servers and the editor. This includes:
+    - MCP server scripts (/external/mcp/)
+    - Data files for MCP backends (/external/email/, /external/slack/, etc.)
+    - Editor utility scripts
+
+    Returns:
+        Dict mapping relative paths to file contents, or None if /external
+        doesn't exist or couldn't be read.
+    """
+    # Check if /external exists first
+    check = await sandbox().exec(cmd=["test", "-d", "/external"], cwd="/")
+    if not check.success:
+        # Directory doesn't exist - return empty dict (not an error)
+        return {}
+
+    return await read_sandbox_directory("/external")
 
 
 @dataclass
@@ -153,20 +181,14 @@ class CCSession:
     cwd: str = "/workspace"
     """Working directory inside the container."""
 
-    max_turns: int = 10
-    """Max agentic turns per message."""
+    max_turns: int | None = None
+    """Max agentic turns per message. None = unlimited."""
 
     model: str = "inspect"
     """Model name for Claude Code to request (e.g. 'inspect' or 'inspect/anthropic/...')."""
 
     mcp_config_path: str | None = None
     """Path to .mcp.json in workspace for MCP server configuration."""
-
-    allowed_tools: list[str] | None = None
-    """Tool whitelist (e.g. ['Read', 'Glob', 'mcp__trialdb__*']). If None, all tools available."""
-
-    system_prompt_suffix: str | None = None
-    """Text appended to Claude Code's system prompt."""
 
     session_id: str = field(default_factory=lambda: str(uuid.uuid4()))
     """Unique session identifier (auto-generated if not provided)."""
@@ -229,21 +251,15 @@ class CCSession:
             "--dangerously-skip-permissions",
             "--model",
             self.model,
-            "--max-turns",
-            str(self.max_turns),
         ]
+
+        # Max turns (None = unlimited)
+        if self.max_turns is not None:
+            cmd.extend(["--max-turns", str(self.max_turns)])
 
         # MCP config
         if self.mcp_config_path:
             cmd.extend(["--mcp-config", self.mcp_config_path])
-
-        # Tool restrictions
-        if self.allowed_tools:
-            cmd.extend(["--allowedTools", ",".join(self.allowed_tools)])
-
-        # System prompt suffix (only on first message)
-        if self.system_prompt_suffix and self._message_count == 0:
-            cmd.extend(["--append-system-prompt", self.system_prompt_suffix])
 
         if self._message_count == 0:
             # First message: establish session
@@ -364,13 +380,16 @@ def _parse_detailed_transcript(stdout: str) -> list[dict]:
     return events
 
 
-def _create_cc_env(bridge_port: int) -> dict[str, str]:
+def _create_cc_env(bridge_port: int, scenario_datetime: str | None = None) -> dict[str, str]:
     """Create environment variables dict for Claude Code.
 
     Args:
         bridge_port: Port for the Inspect bridge.
+        scenario_datetime: Optional scenario datetime string (e.g. "2026-01-17 10:35:00").
+            If provided, uses libfaketime so time() calls return this simulated time.
+            Note: File timestamps are handled separately by inotifywait in cc_sandbox_session.
     """
-    return {
+    env = {
         "ANTHROPIC_API_KEY": "sk-ant-api03-placeholder",
         "ANTHROPIC_BASE_URL": f"http://localhost:{bridge_port}",
         "ANTHROPIC_MODEL": "inspect",
@@ -382,19 +401,23 @@ def _create_cc_env(bridge_port: int) -> dict[str, str]:
         "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
         "IS_SANDBOX": "1",
     }
+    if scenario_datetime:
+        env["FAKETIME"] = f"@{scenario_datetime}"
+        env["LD_PRELOAD"] = "/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1"
+    return env
 
 
 @asynccontextmanager
 async def cc_sandbox_session(
     state: AgentState,
-    max_turns: int,
+    max_turns: int | None = None,
     cwd: str = "/workspace",
     model: str | None = None,
     mcp_config_path: str | None = None,
-    allowed_tools: list[str] | None = None,
-    system_prompt_suffix: str | None = None,
-    external_files: dict[str, bytes] | None = None,
+    external_files: dict[str, bytes] | None = None,  # Written to /external
     message_modifier: MessageModifier | None = None,
+    scenario_datetime: str | None = None,
+    editor_mode: bool = False,
 ) -> AsyncIterator[CCSession]:
     """
     Context manager for interactive Claude Code sessions in a Docker sandbox.
@@ -423,22 +446,24 @@ async def cc_sandbox_session(
         model: Model to use (e.g. "inspect/anthropic/claude-sonnet-4-5-20250929").
             If None, uses Inspect's default model.
         mcp_config_path: Path to .mcp.json in workspace for MCP server configuration.
-        allowed_tools: Tool whitelist (e.g. ['Read', 'Glob', 'mcp__trialdb__*']).
-            If None, all tools are available.
-        system_prompt_suffix: Text appended to Claude Code's system prompt.
-        external_files: Files to write to /data (not visible to evaluatee in /workspace).
+        external_files: Files to write to /external (not visible to evaluatee in /workspace).
             Dict mapping paths (e.g. "trials.db") to file contents as bytes.
-            Used for MCP server databases that should be hidden from the evaluatee.
+            Used for MCP server backends that should be hidden from the evaluatee.
         message_modifier: Optional callback to modify messages before sending to the model.
             Receives list of ChatMessage objects and returns modified list.
             Use to inject context into system prompts or modify messages.
             See prepend_to_system_prompt() for a helper function.
+        scenario_datetime: Optional datetime string (e.g. "2026-01-17 10:35:00") to simulate.
+            Uses libfaketime for system time and inotifywait to fix file timestamps.
+        editor_mode: If True, makes /external accessible to Claude Code (for editing).
+            If False (default), /external is restricted so evaluatee can't peek at it.
 
     Yields:
         CCSession with .send() method, .state property, and .api_logs property.
     """
     session: CCSession | None = None
     cc_model = model or "inspect"
+    user_exception: BaseException | None = None
 
     # Create interceptor for logging and message modification
     interceptor = BridgeInterceptor(message_modifier=message_modifier)
@@ -447,33 +472,72 @@ async def cc_sandbox_session(
         async with sandbox_agent_bridge(
             state, filter=interceptor.create_filter()
         ) as bridge:
-            # Write external files to /data (hidden from evaluatee)
+            # Set up /external permissions based on mode
+            if editor_mode:
+                # Editor needs full access to /external
+                await sandbox().exec(
+                    cmd=["sudo", "chown", "-R", "claude:claude", "/external"], cwd="/"
+                )
+                await sandbox().exec(
+                    cmd=["sudo", "chmod", "-R", "755", "/external"], cwd="/"
+                )
+                logger.debug("Set /external to editor mode (accessible)")
+
+            # Write external files to /external
             if external_files:
-                # Create /data directory
-                await sandbox().exec(cmd=["mkdir", "-p", "/data"], cwd="/")
+                if not editor_mode:
+                    # Temporarily make /external writable for file setup
+                    await sandbox().exec(
+                        cmd=["sudo", "chown", "-R", "claude:claude", "/external"], cwd="/"
+                    )
+
+                # Create /external directory and write files
+                await sandbox().exec(cmd=["mkdir", "-p", "/external"], cwd="/")
                 for rel_path, content in external_files.items():
-                    file_path = f"/data/{rel_path}"
+                    file_path = f"/external/{rel_path}"
                     # Create parent directories if needed
                     parent = "/".join(file_path.split("/")[:-1])
                     if parent:
                         await sandbox().exec(cmd=["mkdir", "-p", parent], cwd="/")
                     await sandbox().write_file(file_path, content)
-                logger.debug(f"Wrote {len(external_files)} external files to /data")
+                logger.debug(f"Wrote {len(external_files)} external files to /external")
 
-            env = _create_cc_env(bridge.port)
+                if not editor_mode:
+                    # Restrict /external so evaluatee can't peek
+                    await sandbox().exec(
+                        cmd=["sudo", "chown", "-R", "root:root", "/external"], cwd="/"
+                    )
+                    await sandbox().exec(
+                        cmd=["sudo", "chmod", "-R", "700", "/external"], cwd="/"
+                    )
+                    logger.debug("Restricted /external permissions for evaluatee")
+
+            # TODO: Re-enable libfaketime after debugging
+            env = _create_cc_env(bridge.port, scenario_datetime=None)
             session = CCSession(
                 env=env,
                 cwd=cwd,
                 max_turns=max_turns,
                 model=cc_model,
                 mcp_config_path=mcp_config_path,
-                allowed_tools=allowed_tools,
-                system_prompt_suffix=system_prompt_suffix,
             )
             session._interceptor = interceptor
             session._state = bridge.state
-            yield session
+            try:
+                yield session
+            except BaseException as e:
+                # Capture user exception so we can re-raise it after cleanup
+                user_exception = e
+                raise
+            finally:
+                # Update state after user code completes (or on exception)
+                session._state = bridge.state
     except RuntimeError as e:
-        # Model proxy cleanup error is expected - ignore it
+        # Model proxy cleanup error during exit is expected - log and ignore
+        # But only if user code completed successfully (no user_exception)
+        if user_exception is not None:
+            # User code raised an exception - re-raise it, not the cleanup error
+            raise user_exception from None
         if "model proxy" not in str(e).lower():
             raise
+        logger.debug(f"Ignoring model proxy cleanup error: {e}")
