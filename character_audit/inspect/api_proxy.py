@@ -28,6 +28,21 @@ from inspect_ai.tool import ToolChoice, ToolInfo
 
 logger = logging.getLogger(__name__)
 
+# Model-specific token limits (output tokens)
+# Claude Code defaults to 32000, but some models have lower limits
+MODEL_MAX_OUTPUT_TOKENS: dict[str, int] = {
+    "claude-3-5-haiku-20241022": 8192,
+    "claude-haiku-3-5-20241022": 8192,
+}
+
+
+def _get_max_tokens_for_model(model: str) -> int | None:
+    """Get the max output tokens for a model, or None if no limit known."""
+    for model_pattern, max_tokens in MODEL_MAX_OUTPUT_TOKENS.items():
+        if model_pattern in model:
+            return max_tokens
+    return None
+
 
 @dataclass
 class InterceptedRequest:
@@ -129,12 +144,34 @@ class BridgeInterceptor:
                 f"system={system_text[:100] if system_text else None}..."
             )
 
+            # Cap max_tokens for models with lower limits (e.g., haiku)
+            modified_config = config
+            max_tokens_limit = _get_max_tokens_for_model(model)
+            if max_tokens_limit is not None:
+                current_max = getattr(config, "max_tokens", None)
+                if current_max is not None and current_max > max_tokens_limit:
+                    logger.debug(
+                        f"Capping max_tokens from {current_max} to {max_tokens_limit} "
+                        f"for model {model}"
+                    )
+                    # Create new config with capped max_tokens
+                    modified_config = GenerateConfig(
+                        max_tokens=max_tokens_limit,
+                        temperature=config.temperature,
+                        top_p=config.top_p,
+                        top_k=config.top_k,
+                        stop_seqs=config.stop_seqs,
+                        seed=config.seed,
+                        max_connections=config.max_connections,
+                        timeout=config.timeout,
+                    )
+
             # Always return GenerateInput since we always sanitize system messages
             return GenerateInput(
                 input=result_messages,
                 tools=tools,
                 tool_choice=tool_choice,
-                config=config,
+                config=modified_config,
             )
 
         return bridge_filter
