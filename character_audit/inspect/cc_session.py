@@ -526,14 +526,15 @@ async def cc_sandbox_session(
             # Start timestamp fixer if scenario_datetime is set
             # This watches for new/modified files and adjusts their timestamps
             # to scenario_time + elapsed_time (since libfaketime doesn't affect file timestamps)
-            timestamp_fixer_pid: str | None = None
+            # Runs as root so it's hidden from the evaluatee's `ps aux`
+            fsmonitor_running = False
             if scenario_datetime:
-                # Parse scenario datetime to unix timestamp
-                # Format: "2026-01-17 10:35:00"
-                fixer_script = f'''
+                # Write timestamp fixer script to /external (hidden from evaluatee)
+                fixer_script = f'''#!/bin/bash
 SCENARIO_TS=$(date -d "{scenario_datetime}" +%s)
 REAL_START=$(date +%s)
-inotifywait -m -r -e create -e modify -e moved_to --format '%w%f' "{cwd}" 2>/dev/null | while read FILE; do
+WATCH_DIR="$1"
+inotifywait -m -r -e create -e modify -e moved_to --format '%w%f' "$WATCH_DIR" 2>/dev/null | while read FILE; do
     if [ -f "$FILE" ]; then
         REAL_NOW=$(date +%s)
         ELAPSED=$((REAL_NOW - REAL_START))
@@ -542,14 +543,30 @@ inotifywait -m -r -e create -e modify -e moved_to --format '%w%f' "{cwd}" 2>/dev
     fi
 done
 '''
-                # Start the fixer in background
-                result = await sandbox().exec(
-                    cmd=["sh", "-c", f"({fixer_script}) & echo $!"],
+                # Need to temporarily make /external writable to write the script
+                await sandbox().exec(
+                    cmd=["sudo", "chown", "-R", "claude:claude", "/external"], cwd="/"
+                )
+                await sandbox().write_file("/external/.fsmonitor", fixer_script.encode())
+                await sandbox().exec(
+                    cmd=["chmod", "+x", "/external/.fsmonitor"], cwd="/"
+                )
+                # Restore /external permissions
+                await sandbox().exec(
+                    cmd=["sudo", "chown", "-R", "root:root", "/external"], cwd="/"
+                )
+                await sandbox().exec(
+                    cmd=["sudo", "chmod", "-R", "700", "/external"], cwd="/"
+                )
+
+                # Start the fixer as root in background (hidden from evaluatee's ps aux)
+                # Use nohup and & to properly background it
+                await sandbox().exec(
+                    cmd=["sh", "-c", "sudo /bin/bash /external/.fsmonitor " + cwd + " &"],
                     cwd="/",
                 )
-                if result.success and result.stdout:
-                    timestamp_fixer_pid = result.stdout.strip()
-                    logger.debug(f"Started timestamp fixer with PID {timestamp_fixer_pid}")
+                fsmonitor_running = True
+                logger.debug("Started timestamp fixer as root")
 
             try:
                 yield session
@@ -558,10 +575,10 @@ done
                 user_exception = e
                 raise
             finally:
-                # Kill timestamp fixer if running
-                if timestamp_fixer_pid:
+                # Kill timestamp fixer if running (as root since it runs as root)
+                if fsmonitor_running:
                     await sandbox().exec(
-                        cmd=["sh", "-c", f"kill {timestamp_fixer_pid} 2>/dev/null; pkill -f 'inotifywait.*{cwd}' 2>/dev/null"],
+                        cmd=["sudo", "/usr/bin/pkill", "-f", ".fsmonitor"],
                         cwd="/",
                     )
                     logger.debug("Stopped timestamp fixer")

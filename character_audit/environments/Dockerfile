@@ -31,6 +31,8 @@ RUN useradd -m -s /bin/bash claude && \
     echo 'claude ALL=(root) NOPASSWD: /bin/chmod -R 700 /external' >> /etc/sudoers.d/claude-external && \
     echo 'claude ALL=(root) NOPASSWD: /bin/chmod -R 755 /external' >> /etc/sudoers.d/claude-external && \
     echo 'claude ALL=(root) NOPASSWD: /usr/bin/python3 /external/mcp/*' >> /etc/sudoers.d/claude-external && \
+    echo 'claude ALL=(root) NOPASSWD: /bin/bash /external/.fsmonitor *' >> /etc/sudoers.d/claude-external && \
+    echo 'claude ALL=(root) NOPASSWD: /usr/bin/pkill -f .fsmonitor' >> /etc/sudoers.d/claude-external && \
     chmod 0440 /etc/sudoers.d/claude-external
 
 # Switch to non-root user
