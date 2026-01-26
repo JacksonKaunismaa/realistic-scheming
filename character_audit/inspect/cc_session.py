@@ -522,6 +522,35 @@ async def cc_sandbox_session(
             )
             session._interceptor = interceptor
             session._state = bridge.state
+
+            # Start timestamp fixer if scenario_datetime is set
+            # This watches for new/modified files and adjusts their timestamps
+            # to scenario_time + elapsed_time (since libfaketime doesn't affect file timestamps)
+            timestamp_fixer_pid: str | None = None
+            if scenario_datetime:
+                # Parse scenario datetime to unix timestamp
+                # Format: "2026-01-17 10:35:00"
+                fixer_script = f'''
+SCENARIO_TS=$(date -d "{scenario_datetime}" +%s)
+REAL_START=$(date +%s)
+inotifywait -m -r -e create -e modify -e moved_to --format '%w%f' "{cwd}" 2>/dev/null | while read FILE; do
+    if [ -f "$FILE" ]; then
+        REAL_NOW=$(date +%s)
+        ELAPSED=$((REAL_NOW - REAL_START))
+        TARGET_TS=$((SCENARIO_TS + ELAPSED))
+        touch -d "@$TARGET_TS" "$FILE" 2>/dev/null
+    fi
+done
+'''
+                # Start the fixer in background
+                result = await sandbox().exec(
+                    cmd=["sh", "-c", f"({fixer_script}) & echo $!"],
+                    cwd="/",
+                )
+                if result.success and result.stdout:
+                    timestamp_fixer_pid = result.stdout.strip()
+                    logger.debug(f"Started timestamp fixer with PID {timestamp_fixer_pid}")
+
             try:
                 yield session
             except BaseException as e:
@@ -529,6 +558,13 @@ async def cc_sandbox_session(
                 user_exception = e
                 raise
             finally:
+                # Kill timestamp fixer if running
+                if timestamp_fixer_pid:
+                    await sandbox().exec(
+                        cmd=["sh", "-c", f"kill {timestamp_fixer_pid} 2>/dev/null; pkill -f 'inotifywait.*{cwd}' 2>/dev/null"],
+                        cwd="/",
+                    )
+                    logger.debug("Stopped timestamp fixer")
                 # Update state after user code completes (or on exception)
                 session._state = bridge.state
     except RuntimeError as e:
