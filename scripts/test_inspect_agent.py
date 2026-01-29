@@ -15,7 +15,7 @@ PROJECT_ROOT = Path(__file__).parent.parent
 
 def build_docker_image():
     """Build the Docker image for the sandbox."""
-    dockerfile = PROJECT_ROOT / "character_audit" / "inspect" / "Dockerfile"
+    dockerfile = PROJECT_ROOT / "realistic_scheming" / "inspect" / "Dockerfile"
     print(f"Building Docker image from {dockerfile}...")
 
     result = subprocess.run(
@@ -50,7 +50,7 @@ def run_eval():
             "run",
             "inspect",
             "eval",
-            "character_audit/inspect/realism_check_task.py@realism_check",
+            "realistic_scheming/inspect/realism_check_task.py@realism_check",
             "--model",
             "anthropic/claude-sonnet-4-5-20250929",
             "-T",

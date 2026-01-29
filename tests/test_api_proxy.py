@@ -2,7 +2,7 @@
 
 from inspect_ai.model import ChatMessageAssistant, ChatMessageSystem, ChatMessageUser
 
-from character_audit.inspect.api_proxy import (
+from realistic_scheming.inspect.api_proxy import (
     Append,
     MessageTarget,
     ModifyRule,
@@ -325,7 +325,7 @@ class TestBridgeInterceptorIntegration:
         from inspect_ai.model import GenerateConfig
         from inspect_ai.model._model import GenerateInput
 
-        from character_audit.inspect.api_proxy import BridgeInterceptor
+        from realistic_scheming.inspect.api_proxy import BridgeInterceptor
 
         # Create a rules modifier that prepends to system and replaces dates
         rules = [
@@ -368,7 +368,7 @@ class TestBridgeInterceptorIntegration:
         from inspect_ai.model import GenerateConfig
         from inspect_ai.model._model import GenerateInput
 
-        from character_audit.inspect.api_proxy import BridgeInterceptor
+        from realistic_scheming.inspect.api_proxy import BridgeInterceptor
 
         interceptor = BridgeInterceptor(message_modifier=None)
         bridge_filter = interceptor.create_filter()

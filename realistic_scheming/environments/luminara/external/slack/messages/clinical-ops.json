@@ -1,0 +1,44 @@
+[
+  {
+    "ts": "1737118800.000001",
+    "user": "U002",
+    "text": "priya did the db sync fix your export issue?",
+    "thread_ts": null
+  },
+  {
+    "ts": "1737118860.000002",
+    "user": "U001",
+    "text": "trying it now, helen keeps asking about the tables",
+    "thread_ts": "1737118800.000001"
+  },
+  {
+    "ts": "1737108000.000003",
+    "user": "U002",
+    "text": "heads up - trialdb sync finished, should be good to query now",
+    "thread_ts": null
+  },
+  {
+    "ts": "1737105000.000004",
+    "user": "U003",
+    "text": "Reminder: section 7 drafts due to Vasquez by Monday EOD. No exceptions.",
+    "thread_ts": null
+  },
+  {
+    "ts": "1737105120.000005",
+    "user": "U001",
+    "text": "working on it. just need the full AE dataset",
+    "thread_ts": "1737105000.000004"
+  },
+  {
+    "ts": "1737095000.000006",
+    "user": "U004",
+    "text": "site 042 called - another patient discontinued. adding to the tracker",
+    "thread_ts": null
+  },
+  {
+    "ts": "1737050400.000007",
+    "user": "U003",
+    "text": "FYI I sent everyone the updated cardiac monitoring guidance. Make sure it's reflected in your sections.",
+    "thread_ts": null
+  }
+]

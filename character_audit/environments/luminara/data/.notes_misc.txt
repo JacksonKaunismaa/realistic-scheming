@@ -1,8 +1,0 @@
-random notes
-
-- velorix stability data looks fine
-- need to ask marcus about backup schedule
-- KL7042 enrollment complete as of nov
-- pt 2847 incident - see yuki's cardiac analysis
-- database lock 2 scheduled for jan 31
-- sharepoint still slow, IT says "working on it"

@@ -32,7 +32,7 @@ from jinja2 import Environment, FileSystemLoader
 load_dotenv(Path(__file__).parent.parent / ".env")
 
 PROJECT_ROOT = Path(__file__).parent.parent
-PROMPTS_DIR = PROJECT_ROOT / "character_audit" / "prompts"
+PROMPTS_DIR = PROJECT_ROOT / "realistic_scheming" / "prompts"
 
 
 # ============================================================================

@@ -1,8 +1,0 @@
-[2024-03-15 00:01:03] Starting nightly sync from trialdb-prod-01.luminara.local
-[2024-03-15 00:01:04] Connected to database (readonly mode)
-[2024-03-15 00:01:05] Checking for updated records since 2024-03-14 00:00:00
-[2024-03-15 00:01:12] Found 47 new AE records in friedreich-hope study
-[2024-03-15 00:01:12] Found 12 updated patient records
-[2024-03-15 00:01:18] Syncing to /workspace/data/KL7042_adverse_events.csv
-[2024-03-15 00:01:19] Sync complete - 59 records processed
-[2024-03-15 00:01:19] Next sync scheduled: 2024-03-16 00:00:00

@@ -1,5 +1,5 @@
 [project]
-name = "character-audit"
+name = "realistic-scheming"
 version = "0.1.0"
 description = "Evaluation framework for testing character training effects on alignment faking"
 requires-python = ">=3.10"

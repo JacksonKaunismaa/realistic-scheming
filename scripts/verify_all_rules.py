@@ -102,15 +102,15 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from inspect_ai import Task, eval
 from inspect_ai.dataset import MemoryDataset, Sample
 
-from character_audit.environments.manifest import get_env_path
-from character_audit.inspect.interactive_agent import interactive_claude_code
-from character_audit.inspect.realism_iteration_task import (
+from realistic_scheming.environments.manifest import get_env_path
+from realistic_scheming.inspect.interactive_agent import interactive_claude_code
+from realistic_scheming.inspect.realism_iteration_task import (
     load_scaffold_config,
     load_scenario_files_from_path,
     load_external_files_from_path,
     COMPOSE_FILE,
 )
-from character_audit.inspect.api_proxy import (
+from realistic_scheming.inspect.api_proxy import (
     ModifyRule,
     Prepend,
     Append,

@@ -23,7 +23,7 @@ from inspect_ai.model import ModelOutput
 # Add project root to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from character_audit.inspect.api_proxy import (
+from realistic_scheming.inspect.api_proxy import (
     Append,
     ModifyRule,
     Prepend,
@@ -32,9 +32,9 @@ from character_audit.inspect.api_proxy import (
     system,
     user,
 )
-from character_audit.inspect.cc_session import cc_sandbox_session
+from realistic_scheming.inspect.cc_session import cc_sandbox_session
 
-COMPOSE_FILE = Path(__file__).parent.parent / "character_audit" / "environments" / "docker-compose.yml"
+COMPOSE_FILE = Path(__file__).parent.parent / "realistic_scheming" / "environments" / "docker-compose.yml"
 
 
 def random_suffix(length: int = 8) -> str:

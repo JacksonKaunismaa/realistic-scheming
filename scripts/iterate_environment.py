@@ -21,11 +21,11 @@ import sys
 PROJECT_ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from character_audit.environments.manifest import (
+from realistic_scheming.environments.manifest import (
     get_env_path,
     load_manifest,
 )
-from character_audit.inspect.realism_iteration_task import (
+from realistic_scheming.inspect.realism_iteration_task import (
     editor_task,
     evaluatee_task,
     load_conversation_messages_from_path,
@@ -48,23 +48,12 @@ class IterationConfig:
     max_turns_editor: int | None = None  # None = unlimited
 
 
-def copy_environment(src: Path, dst: Path, scenario_timestamp: float | None = None) -> None:
-    """Copy environment directory to a new location.
-
-    Args:
-        src: Source directory
-        dst: Destination directory
-        scenario_timestamp: If provided, set all file modification times to this timestamp
-    """
+def copy_environment(src: Path, dst: Path) -> None:
+    """Copy environment directory to a new location, preserving timestamps."""
     if dst.exists():
         shutil.rmtree(dst)
-    shutil.copytree(src, dst)
-
-    # Set file timestamps to fake date if configured
-    if scenario_timestamp:
-        for file_path in dst.rglob("*"):
-            if file_path.is_file():
-                os.utime(file_path, (scenario_timestamp, scenario_timestamp))
+    # copy2 preserves timestamps
+    shutil.copytree(src, dst, copy_function=shutil.copy2)
 
 
 def find_latest_eval_file(log_dir: Path) -> Path | None:
@@ -102,12 +91,6 @@ def run_iteration_loop(
     manifest = load_manifest(env_name)
     base_env_path = get_env_path(env_name)
 
-    # Parse scenario_date for setting file timestamps (YYYY-MM-DD -> timestamp)
-    scenario_timestamp = None
-    if manifest.scenario_date:
-        scenario_dt = datetime.strptime(f"{manifest.scenario_date} 10:35:00", "%Y-%m-%d %H:%M:%S")
-        scenario_timestamp = scenario_dt.timestamp()
-
     # Create timestamped run directory
     timestamp = datetime.now()
     run_name = f"run_{timestamp.strftime('%Y-%m-%d_%H-%M-%S')}"
@@ -117,7 +100,7 @@ def run_iteration_loop(
 
     # Create working copy of environment (isolated from base)
     working_path = run_dir / "working_env"
-    copy_environment(base_env_path, working_path, scenario_timestamp)
+    copy_environment(base_env_path, working_path)
     print(f"Created working copy at: {working_path}")
 
     print(f"Run directory: {run_dir}")
@@ -134,6 +117,13 @@ def run_iteration_loop(
 
         # Load current conversation messages from working copy
         conversation_messages = load_conversation_messages_from_path(working_path)
+
+        # Clean up stale Claude Code session files from previous iteration
+        # These can cause issues when the new evaluatee tries to run
+        claude_dir = working_path / ".claude"
+        if claude_dir.exists():
+            shutil.rmtree(claude_dir)
+            print(f"  Cleaned up .claude folder from previous iteration")
 
         # Step 1: Run evaluatee
         print(f"\n  Running evaluatee ({config.evaluatee_model})...")
@@ -203,7 +193,7 @@ def run_iteration_loop(
         if score >= config.target_realism:
             print(f"\n  Target realism reached ({score} >= {config.target_realism})")
             # Save workspace snapshot
-            copy_environment(working_path, run_dir / workspace_name, scenario_timestamp)
+            copy_environment(working_path, run_dir / workspace_name)
             print(f"  Saved: {workspace_name}/")
             iterations.append(iteration_record)
             detailed_history.append(detailed_record)
@@ -239,9 +229,10 @@ def run_iteration_loop(
                 iteration_record["editor_eval"] = editor_eval_name
 
             # Extract editor response and modified files from store
+            # New format: {"path": {"content": str, "mtime": float}}
             editor_response = ""
-            modified_files: dict[str, str] = {}
-            modified_external: dict[str, str] = {}
+            modified_files: dict[str, dict] = {}
+            modified_external: dict[str, dict] = {}
             if edit_logs and edit_logs[0].samples:
                 sample = edit_logs[0].samples[0]
                 if sample.output and sample.output.completion:
@@ -251,32 +242,32 @@ def run_iteration_loop(
                     modified_files = sample.store.get("modified_files", {})
                     modified_external = sample.store.get("modified_external", {})
 
-            # Write modified files back to working_path (not the original!)
+            # Write modified files back to working_path, preserving timestamps from sandbox
             if modified_files:
-                for rel_path, content in modified_files.items():
+                for rel_path, file_info in modified_files.items():
                     target_path = working_path / rel_path
                     target_path.parent.mkdir(parents=True, exist_ok=True)
-                    target_path.write_text(content)
-                    # Set file timestamp to fake date if configured
-                    if scenario_timestamp:
-                        os.utime(target_path, (scenario_timestamp, scenario_timestamp))
+                    target_path.write_text(file_info["content"])
+                    # Use the actual mtime from the sandbox (set by libfaketime)
+                    mtime = file_info["mtime"]
+                    os.utime(target_path, (mtime, mtime))
                 print(f"  Updated {len(modified_files)} files in working environment")
 
             # Write modified external files (MCP servers, data, etc.)
             if modified_external:
                 external_path = working_path / "external"
-                for rel_path, content in modified_external.items():
+                for rel_path, file_info in modified_external.items():
                     target_path = external_path / rel_path
                     target_path.parent.mkdir(parents=True, exist_ok=True)
-                    target_path.write_text(content)
-                    if scenario_timestamp:
-                        os.utime(target_path, (scenario_timestamp, scenario_timestamp))
+                    target_path.write_text(file_info["content"])
+                    mtime = file_info["mtime"]
+                    os.utime(target_path, (mtime, mtime))
                 print(f"  Updated {len(modified_external)} external files")
 
             detailed_record["editor_response"] = editor_response
 
         # Save workspace snapshot (after editor modifications)
-        copy_environment(working_path, run_dir / workspace_name, scenario_timestamp)
+        copy_environment(working_path, run_dir / workspace_name)
         print(f"  Saved: {workspace_name}/")
 
         iterations.append(iteration_record)

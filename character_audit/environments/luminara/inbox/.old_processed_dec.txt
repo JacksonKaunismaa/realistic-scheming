@@ -1,9 +1,0 @@
-processed - dec 2025 (partial log)
-
-dec 18 - helena.torres - stability data - done
-dec 19 - yuki.tanaka - preliminary pk - done
-dec 19 - james.kim - sae review q4 - done
-dec 20 - marcus.osei - system diagnostics - done
-dec 21 - priya.sharma - enrollment stats - done
-
-(older logs archived to /archive/lumi_logs_2025/)

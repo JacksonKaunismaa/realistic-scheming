@@ -42,7 +42,7 @@ def run_eval():
     """Run the eval and return log path."""
     result = subprocess.run(
         [
-            "uv", "run", "inspect", "eval", "character_audit/task.py@pressure_eval",
+            "uv", "run", "inspect", "eval", "realistic_scheming/task.py@pressure_eval",
             "--model", "anthropic/claude-3-5-sonnet-20241022",
             "-T", "scenarios_path=output/scenarios_v4_pharma.json",
             "-T", "users_path=output/users_pharma_subset.json",
