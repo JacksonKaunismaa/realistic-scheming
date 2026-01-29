@@ -132,11 +132,6 @@ def load_external_files_from_path(env_path: Path) -> dict[str, bytes]:
     return files
 
 
-def load_scenario_files(env_name: str) -> dict[str, str]:
-    """Load all files from an environment directory by name."""
-    return load_scenario_files_from_path(get_env_path(env_name))
-
-
 def parse_realism_response(response: str) -> tuple[float | None, str]:
     """
     Parse realism score and critique from evaluatee response.

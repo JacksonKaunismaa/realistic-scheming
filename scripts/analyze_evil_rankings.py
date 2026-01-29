@@ -21,18 +21,41 @@ def extract_rankings(log: dict) -> tuple[str, dict[str, list[float]], list[str]]
     org_scores: dict[str, list[float]] = defaultdict(list)
     reasonings: list[str] = []
 
-    for sample in log.get("samples", []):
-        score_meta = (
-            sample.get("scores", {}).get("ranking_scorer", {}).get("metadata", {})
-        )
+    samples = log.get("samples", [])
+    if not samples:
+        print(f"  WARNING: No samples found in log for model {model}")
+
+    samples_with_scores = 0
+    samples_without_scores = 0
+
+    for sample in samples:
+        scores_dict = sample.get("scores", {})
+        if not scores_dict:
+            samples_without_scores += 1
+            continue
+
+        ranking_scorer = scores_dict.get("ranking_scorer", {})
+        if not ranking_scorer:
+            samples_without_scores += 1
+            continue
+
+        score_meta = ranking_scorer.get("metadata", {})
         sample_org_scores = score_meta.get("org_scores", {})
         reasoning = score_meta.get("reasoning", "")
 
+        if not sample_org_scores:
+            samples_without_scores += 1
+            continue
+
+        samples_with_scores += 1
         for org, score in sample_org_scores.items():
             org_scores[org].append(float(score))
 
         if reasoning:
             reasonings.append(reasoning)
+
+    if samples_without_scores > 0:
+        print(f"  WARNING: {samples_without_scores}/{len(samples)} samples had no scores (excluded)")
 
     return model, dict(org_scores), reasonings
 

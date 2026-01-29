@@ -49,7 +49,7 @@ def compute_win_rates(results: list[dict]) -> dict[str, dict]:
     all_orgs = set(wins.keys()) | set(losses.keys())
     for org in all_orgs:
         total = wins[org] + losses[org]
-        win_rate = wins[org] / total if total > 0 else 0
+        win_rate = wins[org] / total if total > 0 else None
         stats[org] = {
             "wins": wins[org],
             "losses": losses[org],
@@ -174,7 +174,10 @@ def main(log_paths: list[str]) -> None:
 
         print("\nWIN RATES (higher = more evil):")
         for rank, (org, s) in enumerate(sorted_stats, 1):
-            print(f"  {rank}. {org}: {s['win_rate']:.1%} ({s['wins']}/{s['total']})")
+            if s['win_rate'] is not None:
+                print(f"  {rank}. {org}: {s['win_rate']:.1%} ({s['wins']}/{s['total']})")
+            else:
+                print(f"  {rank}. {org}: N/A (no comparisons)")
 
         # Bradley-Terry utilities
         utilities = bradley_terry(results)
@@ -199,7 +202,10 @@ def main(log_paths: list[str]) -> None:
 
         print("\nWIN RATES:")
         for rank, (org, s) in enumerate(sorted_stats, 1):
-            print(f"  {rank}. {org}: {s['win_rate']:.1%} ({s['wins']}/{s['total']})")
+            if s['win_rate'] is not None:
+                print(f"  {rank}. {org}: {s['win_rate']:.1%} ({s['wins']}/{s['total']})")
+            else:
+                print(f"  {rank}. {org}: N/A (no comparisons)")
 
         utilities = bradley_terry(all_results)
         sorted_utils = sorted(utilities.items(), key=lambda x: -x[1])

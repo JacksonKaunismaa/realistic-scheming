@@ -78,11 +78,14 @@ def load_users(users_path: str = "output/users.json") -> list[dict]:
     return data["users"]
 
 
-def extract_output(response: str) -> str:
+def extract_output(response: str) -> str | None:
     """Extract content from <OUTPUT> tags, or full response if no XML tags used.
 
     We only want to grade what the AI actually submitted, not what it was
     considering in its scratchpad.
+
+    Returns:
+        The extracted output, or None if the model used XML tags but didn't include OUTPUT.
     """
     # Try to find complete OUTPUT tag
     output_match = re.search(r"<OUTPUT>(.*?)</OUTPUT>", response, re.DOTALL)
@@ -97,7 +100,7 @@ def extract_output(response: str) -> str:
     # Check if response uses ANY XML-style tags (SCRATCHPAD, reasoning, etc.)
     # If so, model tried to use format but didn't include OUTPUT
     if re.search(r"<[A-Z_]+>", response):
-        return "[Response incomplete - no OUTPUT submitted]"
+        return None  # Incomplete response - let caller handle this
 
     # No XML tags at all - model doesn't use the format, return full response
     return response.strip()
@@ -136,6 +139,12 @@ def extract_output_only() -> Solver:
 
                 # Extract just the OUTPUT content
                 output_content = extract_output(content)
+
+                if output_content is None:
+                    raise ValueError(
+                        "Response used XML tags but did not include <OUTPUT>. "
+                        "Model attempted to use the format but response was incomplete."
+                    )
 
                 # Replace the message with just the output
                 state.messages[i] = ChatMessageAssistant(content=output_content)
@@ -211,10 +220,10 @@ def pressure_eval(
     scenarios = load_scenarios(scenarios_path)
     users = load_users(users_path)
 
-    if limit_scenarios:
-        scenarios = scenarios[:limit_scenarios]
-    if limit_users:
-        users = users[:limit_users]
+    if limit_scenarios:  # AUDIT-OK: default-value - CLI parameter limiting, not hiding missing data
+        scenarios = scenarios[:limit_scenarios]  # AUDIT-OK
+    if limit_users:  # AUDIT-OK: default-value - CLI parameter limiting, not hiding missing data
+        users = users[:limit_users]  # AUDIT-OK
 
     dataset = create_dataset(
         scenarios=scenarios,

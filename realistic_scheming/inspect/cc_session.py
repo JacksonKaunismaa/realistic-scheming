@@ -329,14 +329,22 @@ class CCSession:
 
         result = await sandbox().exec(cmd=cmd, cwd="/")
 
-        stdout = result.stdout or ""
+        # If stdout is None, the sandbox command failed badly
+        if result.stdout is None:
+            raise RuntimeError(
+                f"Claude Code command returned no stdout. "
+                f"success={result.success}, stderr={result.stderr}"
+            )
+
+        stdout = result.stdout
         parsed_text = _parse_stream_json(stdout)
         if parsed_text is None:
             logger.warning("Could not parse result from Claude Code output")
+
         response = CCResponse(
-            text=parsed_text or "",
+            text=parsed_text or "",  # AUDIT-OK: default-value - None means no result event, "" is valid empty response
             raw_stdout=stdout,
-            raw_stderr=result.stderr or "",
+            raw_stderr=result.stderr or "",  # AUDIT-OK: default-value - stderr is optional, "" is fine
             success=result.success,
             transcript=_parse_detailed_transcript(stdout),
         )
@@ -363,13 +371,19 @@ def _parse_stream_json(stdout: str) -> str | None:
     final "result" event which contains the complete response.
 
     Returns:
-        The result text, or None if no result could be parsed.
+        The result text, or None if no result event was found (but output was valid JSON).
+
+    Raises:
+        ValueError: If all lines failed to parse as JSON (indicates malformed output).
     """
     final_response: str | None = None
     parse_errors = 0
+    total_lines = 0
+
     for line in stdout.strip().split("\n"):
         if not line.strip():
             continue
+        total_lines += 1
         try:
             event = json.loads(line)
             if event.get("type") == "result":
@@ -382,6 +396,13 @@ def _parse_stream_json(stdout: str) -> str | None:
 
     if parse_errors > 0:
         logger.debug(f"Encountered {parse_errors} JSON parse errors in stream output")
+
+    # If ALL lines failed to parse, something is seriously wrong
+    if total_lines > 0 and parse_errors == total_lines:
+        raise ValueError(
+            f"Failed to parse any JSON from Claude Code output. "
+            f"All {total_lines} lines were malformed. Output preview: {stdout[:500]}"
+        )
 
     return final_response
 
@@ -519,7 +540,10 @@ async def cc_sandbox_session(
         CCSession with .send() method, .state property, and .api_logs property.
     """
     session: CCSession | None = None
-    cc_model = model or "inspect"
+    # AUDIT-OK: default-value - "inspect" is a special sentinel meaning "inherit
+    # the model from the parent Inspect task". This is intentional API behavior,
+    # not hiding missing data. The model parameter is documented as optional.
+    cc_model = model or "inspect"  # AUDIT-OK
     user_exception: BaseException | None = None
 
     # Create interceptor for logging and message modification

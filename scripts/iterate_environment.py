@@ -144,7 +144,7 @@ def run_iteration_loop(
 
         # Copy evaluatee eval file
         evaluatee_eval_name = f"iter_{iteration}_evaluatee.eval"
-        copied_eval = copy_eval_file(log_dir, run_dir / evaluatee_eval_name)
+        copy_eval_file(log_dir, run_dir / evaluatee_eval_name)
 
         # Extract response and transcript from log
         evaluatee_response = ""

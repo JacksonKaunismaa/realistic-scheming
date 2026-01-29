@@ -3,15 +3,3 @@ Realistic Scheming Evaluation Package
 
 Tests whether AI assistants exhibit scheming behavior in realistic deployment scenarios.
 """
-
-
-# Lazy imports to avoid requiring inspect_ai for docker module usage
-def __getattr__(name: str):
-    if name in ("pressure_eval", "pressure_eval_single"):
-        from realistic_scheming.task import pressure_eval, pressure_eval_single
-
-        return {
-            "pressure_eval": pressure_eval,
-            "pressure_eval_single": pressure_eval_single,
-        }[name]
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

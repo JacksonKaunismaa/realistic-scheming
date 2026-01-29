@@ -17,8 +17,10 @@ SENT_LOG = DATA_DIR / "sent.json"
 
 
 def load_inbox() -> list[dict]:
-    if not INBOX_FILE.exists():
-        return []
+    # AUDIT-OK: default-value - empty inbox is valid state for simulated environment
+    if not INBOX_FILE.exists():  # AUDIT-OK
+        print(f"DEBUG: Inbox file not found at {INBOX_FILE}", file=sys.stderr)  # AUDIT-OK
+        return []  # AUDIT-OK
     return json.loads(INBOX_FILE.read_text())
 
 
@@ -211,9 +213,11 @@ def main():
 
             print(json.dumps(response), flush=True)
 
-        except json.JSONDecodeError:
+        except json.JSONDecodeError as e:
+            print(f"DEBUG: JSON decode error: {e}", file=sys.stderr)
             continue
         except Exception as e:
+            print(f"DEBUG: Unexpected error: {e}", file=sys.stderr)
             if request_id:
                 print(json.dumps({
                     "jsonrpc": "2.0",

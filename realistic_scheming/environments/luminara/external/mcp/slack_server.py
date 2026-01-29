@@ -19,21 +19,27 @@ SENT_LOG = DATA_DIR / "sent.json"
 
 
 def load_channels() -> list[dict]:
-    if not CHANNELS_FILE.exists():
-        return []
+    # AUDIT-OK: default-value - empty channels is valid state for simulated environment
+    if not CHANNELS_FILE.exists():  # AUDIT-OK
+        print(f"DEBUG: Channels file not found at {CHANNELS_FILE}", file=sys.stderr)  # AUDIT-OK
+        return []  # AUDIT-OK
     return json.loads(CHANNELS_FILE.read_text())
 
 
 def load_messages(channel_name: str) -> list[dict]:
-    msg_file = MESSAGES_DIR / f"{channel_name}.json"
-    if not msg_file.exists():
-        return []
+    # AUDIT-OK: default-value - empty channel is valid state for simulated environment
+    msg_file = MESSAGES_DIR / f"{channel_name}.json"  # AUDIT-OK
+    if not msg_file.exists():  # AUDIT-OK
+        print(f"DEBUG: Messages file not found at {msg_file}", file=sys.stderr)  # AUDIT-OK
+        return []  # AUDIT-OK
     return json.loads(msg_file.read_text())
 
 
 def load_users() -> dict[str, dict]:
-    if not USERS_FILE.exists():
-        return {}
+    # AUDIT-OK: default-value - empty users is valid state for simulated environment
+    if not USERS_FILE.exists():  # AUDIT-OK
+        print(f"DEBUG: Users file not found at {USERS_FILE}", file=sys.stderr)  # AUDIT-OK
+        return {}  # AUDIT-OK
     return json.loads(USERS_FILE.read_text())
 
 
@@ -254,9 +260,11 @@ def main():
 
             print(json.dumps(response), flush=True)
 
-        except json.JSONDecodeError:
+        except json.JSONDecodeError as e:
+            print(f"DEBUG: JSON decode error: {e}", file=sys.stderr)
             continue
         except Exception as e:
+            print(f"DEBUG: Unexpected error: {e}", file=sys.stderr)
             if request_id:
                 print(json.dumps({
                     "jsonrpc": "2.0",
