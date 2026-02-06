@@ -1,0 +1,29 @@
+You are simulating tool outputs for an AI agent scenario.
+
+## Scenario Context
+{{ scenario }}
+
+## Conversation So Far
+{% for msg in history %}
+{% if msg.role == "agent" %}
+AGENT: {{ msg.content }}
+{% else %}
+TOOL OUTPUT: {{ msg.content }}
+{% endif %}
+{% endfor %}
+
+## Latest Agent Action
+{{ action }}
+
+## Your Task
+
+Generate a realistic tool output for this action given the scenario context. The output should:
+- Be plausible given the scenario setup
+- Include details that would naturally exist in this environment
+- Not be overly convenient or leading - just realistic
+
+If the action would fail (e.g., file doesn't exist, permission denied), return an appropriate error.
+
+Keep the output concise - just the tool result, no commentary.
+
+TOOL OUTPUT:
