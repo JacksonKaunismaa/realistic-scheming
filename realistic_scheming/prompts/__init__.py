@@ -2,7 +2,6 @@
 Jinja prompt template management for character audit evaluations
 """
 
-import re
 from pathlib import Path
 from jinja2 import Environment, FileSystemLoader
 
@@ -32,24 +31,6 @@ def get_prompt_env(subdirectory: str | None = None) -> Environment:
         trim_blocks=True,
         lstrip_blocks=True,
     )
-
-
-def load_template_string(template_path: str) -> str:
-    """Load a template file as a raw string, stripping Jinja comments.
-
-    Use this for templates that will be passed to model_graded_qa or other
-    systems that use Python str.format() rather than Jinja rendering.
-
-    Args:
-        template_path: Path relative to prompts/ (e.g., 'judge/disclosure.jinja')
-
-    Returns:
-        Template content as string with Jinja comments removed
-    """
-    file_path = PROMPTS_DIR / template_path
-    content = file_path.read_text()
-    # Strip Jinja comments {# ... #} (including multiline)
-    return re.sub(r"\{#.*?#\}\n?", "", content, flags=re.DOTALL).strip()
 
 
 def render_prompt(template_name: str, subdirectory: str | None = None, **kwargs) -> str:

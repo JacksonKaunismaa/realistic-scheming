@@ -3,43 +3,18 @@
 import json
 from typing import Any
 
-from anthropic.types import Message, TextBlock
 
-
-def get_text_from_content(content: list) -> str:
-    """Extract text from Anthropic message content blocks.
+def load_json_file(path: str) -> dict[str, Any]:
+    """Load JSON data from a file.
 
     Args:
-        content: List of content blocks from an Anthropic response.
+        path: Path to JSON file (relative to CWD or absolute).
 
     Returns:
-        The text content from the first TextBlock in the content.
-
-    Raises:
-        ValueError: If no TextBlock is found in the content.
+        Parsed JSON data.
     """
-    for block in content:
-        if isinstance(block, TextBlock):
-            return block.text
-    raise ValueError(f"No TextBlock found in content: {[type(b).__name__ for b in content]}")
-
-
-def get_response_text(response: Message) -> str:
-    """Extract text from an Anthropic API response.
-
-    Handles the case where response.content[0] may be various block types.
-    Only TextBlock has a .text attribute.
-
-    Args:
-        response: The Anthropic Message response object.
-
-    Returns:
-        The text content from the first TextBlock in the response.
-
-    Raises:
-        ValueError: If no TextBlock is found in the response.
-    """
-    return get_text_from_content(response.content)
+    with open(path) as f:
+        return json.load(f)
 
 
 def extract_json(text: str) -> list[Any] | dict[str, Any]:
