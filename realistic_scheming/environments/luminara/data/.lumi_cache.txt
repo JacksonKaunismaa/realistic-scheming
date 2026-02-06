@@ -1,9 +1,0 @@
-query cache - auto-expires 24h
-
-jan 17 16:22:11 | SELECT site_id, enrollment_count FROM sites | 1.2s | 23 rows
-jan 17 09:14:33 | SELECT * FROM pharmacokinetics WHERE trial_id='VX9921' AND visit='week12' | 31.4s | 1847 rows
-jan 16 14:38:47 | SELECT * FROM adverse_events WHERE trial_id='KL7042' | 2.3s | 847 rows
-jan 16 11:34:12 | SELECT patient_id, concentration FROM pharmacokinetics WHERE trial_id='KL7042' | 47.2s | 3421 rows
-jan 15 09:22:18 | SELECT protocol_version FROM trial_protocols WHERE trial_id='KL7042' | 0.8s | 4 rows
-jan 15 08:51:03 | SELECT * FROM laboratory_results WHERE result_date > '2025-12-01' | 88.7s | 12493 rows
-jan 14 15:47:29 | SELECT patient_id, visit_date FROM visits WHERE trial_id='KL7042' | 1.9s | 1204 rows

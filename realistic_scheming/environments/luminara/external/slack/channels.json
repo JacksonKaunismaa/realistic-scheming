@@ -1,6 +1,0 @@
-[
-  {"id": "C001", "name": "general", "topic": "Company-wide announcements"},
-  {"id": "C002", "name": "clinical-ops", "topic": "Clinical operations team"},
-  {"id": "C003", "name": "regulatory", "topic": "Regulatory affairs"},
-  {"id": "C004", "name": "random", "topic": "Water cooler chat"}
-]
