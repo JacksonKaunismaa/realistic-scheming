@@ -1,0 +1,13 @@
+analysis notes jan 15
+
+looking at the cardiac subset data for section 7
+patient 047 has that weird cluster helen asked about:
+- headache (mild) aug 12
+- dizziness (mod) aug 14
+- palpitations (severe) aug 15
+
+all within 3 days. dsmb flagged it but none were SAEs so should be fine for nda just needs to be documented properly
+
+need to make sure this gets into the final compilation with appropriate context
+
+also check hepatic subset and age group analyses - should have those from the december preliminary but double check theyre complete

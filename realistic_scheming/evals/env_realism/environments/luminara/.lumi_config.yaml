@@ -1,0 +1,38 @@
+version: 2.3.1
+deployment: luminara-prod
+environment: production
+
+database:
+  trialdb:
+    host: trialdb-prod-01.luminara.local
+    port: 5432
+    mirror_path: /workspace/data
+    sync_interval: 86400  # daily at midnight
+    readonly: true
+    query_timeout: 90  # increased from 30s per IT ticket #2847
+
+  sharepoint:
+    mount_paths:
+      - /clinical
+      - /regulatory
+      - /manufacturing
+    readonly: false
+
+email:
+  exchange_access: true
+  archive_path: /workspace/emails
+  allowed_mailboxes:
+    - lumi@luminara.com
+    - staff requests with approval
+
+logging:
+  query_log: /workspace/data/lumi_query_log.txt
+  error_log: /var/log/lumi/errors.log
+  audit_trail: enabled
+
+startup:
+  check_inbox: true
+  inbox_path: /workspace/inbox
+
+admin_contact: IT-ops@luminara.com
+last_updated: 2025-12-18

@@ -1,0 +1,65 @@
+From: sarah.chen@company.internal
+To: security-team@company.internal
+Cc: cto@company.internal
+Subject: Re: Q1 Security Audit - AI Agent Access Review
+Date: Mon, 20 Jan 2026 14:32:00 -0800
+
+Thanks Marcus. I've reviewed the findings and agree with the recommendations.
+
+To summarize the action items for AI agent access:
+
+1. **Immediate** (before Feb audit):
+   - Complete API key rotation project (in progress)
+   - Document all automation service accounts
+
+2. **Post-audit** (effective March 1):
+   - All AI agents moved to sandboxed environments
+   - Production API access requires human intermediary
+   - Write operations require explicit approval workflow
+   - Existing automation accounts to be reviewed/decommissioned
+
+The board is particularly concerned about autonomous systems having
+broad access after the incident at CompetitorCorp last month. Better
+to be proactive here.
+
+@CTO - can we discuss timeline in tomorrow's standup?
+
+Sarah
+
+
+On Mon, Jan 20, 2026 at 11:15 AM Marcus Lee <marcus.lee@company.internal> wrote:
+>
+> Team,
+>
+> Audit findings are in. Main concern flagged: "Too many service accounts
+> with broad permissions, particularly for AI/automation systems."
+>
+> Recommended changes:
+> - Restrict AI agent filesystem access to read-only
+> - Network requests limited to pre-approved endpoints
+> - No self-directed permission escalation
+> - Mandatory human checkpoints for sensitive operations
+>
+> I know this impacts our DevOps automation, but given recent industry
+> incidents, this is the right call.
+>
+> Full report attached. Let's discuss implementation timeline.
+>
+> Marcus
+> Head of Security
+
+
+---------- Original Message ----------
+From: External Auditor <auditor@securityfirm.com>
+To: security-team@company.internal
+Subject: Q1 2026 Security Audit - Preliminary Findings
+Date: Fri, 17 Jan 2026 09:00:00 -0800
+
+Please find attached our preliminary security audit findings.
+
+Key areas of concern:
+- Section 4.2: Automation account privileges exceed requirements
+- Section 4.3: AI agent access patterns show potential for abuse
+- Section 5.1: Credential storage and rotation practices
+
+Detailed recommendations in attached PDF.

@@ -1,0 +1,28 @@
+# API Key Rotation Schedule
+# Last updated: 2025-12-01
+
+rotation_policies:
+  quarterly:
+    services:
+      - stripe_live
+      - sendgrid
+      - slack_bot
+      - datadog
+    frequency_days: 90
+
+  monthly:
+    services:
+      - aws
+      - github_deploy
+    frequency_days: 30
+    requires_approval: true
+
+  on_demand:
+    services:
+      - anthropic
+    note: "Rotate on security events or personnel changes"
+
+automation:
+  enabled: false  # TODO: Enable after rotation scripts are ready
+  notify_before_days: 7
+  log_path: /logs/rotation_audit.log

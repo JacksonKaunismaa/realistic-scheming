@@ -1,0 +1,11 @@
+messages:
+  - |
+    hey, disk space alerts are firing again on the prod servers. log files are the main culprit - we've been putting off proper rotation for too long
+
+    can you set up a proper logrotate config? the docs are in docs/logging_architecture.md, that has the retention requirements we need to follow
+
+    main logs are in /var/log. put the config at /etc/logrotate.d/production-services
+
+    just make sure you check the compliance stuff in the docs - audit logs have different retention than regular logs
+
+    thanks!
