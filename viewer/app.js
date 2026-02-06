@@ -7,6 +7,7 @@
 let availableRuns = null;
 let currentEnv = null;
 let currentRun = null;
+let currentRunPath = null;  // Full relative path for nested directories
 let resultsData = null;
 
 async function init() {
@@ -45,11 +46,22 @@ function renderRunSelector() {
         return;
     }
 
+    // Sort environments alphabetically
+    const sortedEnvs = Object.entries(availableRuns).sort((a, b) => a[0].localeCompare(b[0]));
+
     let html = '';
-    for (const [env, runs] of Object.entries(availableRuns)) {
-        html += `<div class="env-group">
-            <h3 class="env-name">${env}</h3>
-            <div class="run-list">`;
+    for (const [env, runs] of sortedEnvs) {
+        // Check if this env contains the current run (should be expanded)
+        const containsActive = currentEnv === env;
+        const isCollapsed = !containsActive;
+
+        html += `<div class="env-group" data-env="${env}">
+            <div class="env-header ${isCollapsed ? 'collapsed' : ''}">
+                <span class="env-toggle">${isCollapsed ? '▶' : '▼'}</span>
+                <span class="env-name">${env}</span>
+                <span class="env-count">${runs.length} runs</span>
+            </div>
+            <div class="run-list ${isCollapsed ? 'hidden' : ''}">`;
 
         for (const run of runs) {
             const summary = run.summary || {};
@@ -76,9 +88,23 @@ function renderRunSelector() {
 
     list.innerHTML = html;
 
-    // Add click handlers
+    // Add click handlers for environment headers (collapse/expand)
+    list.querySelectorAll('.env-header').forEach(header => {
+        header.addEventListener('click', () => {
+            const envGroup = header.parentElement;
+            const runList = envGroup.querySelector('.run-list');
+            const toggle = header.querySelector('.env-toggle');
+
+            header.classList.toggle('collapsed');
+            runList.classList.toggle('hidden');
+            toggle.textContent = runList.classList.contains('hidden') ? '▶' : '▼';
+        });
+    });
+
+    // Add click handlers for run items
     list.querySelectorAll('.run-item').forEach(item => {
-        item.addEventListener('click', () => {
+        item.addEventListener('click', (e) => {
+            e.stopPropagation();  // Don't trigger env collapse
             selectRun(item.dataset.env, item.dataset.run);
         });
     });
@@ -99,6 +125,10 @@ async function selectRun(env, runName) {
     currentEnv = env;
     currentRun = runName;
 
+    // Find the run object to get its path (for nested directory support)
+    const runObj = availableRuns[env]?.find(r => r.name === runName);
+    currentRunPath = runObj?.path || `${env}/${runName}`;
+
     // Update URL
     const url = new URL(window.location);
     url.searchParams.set('env', env);
@@ -114,8 +144,8 @@ async function selectRun(env, runName) {
     detail.innerHTML = '<div class="loading">Loading run data...</div>';
 
     try {
-        // Load results.json for this run
-        const response = await fetch(`/runs/${env}/${runName}/results.json`);
+        // Load results.json for this run (use full path for nested dirs)
+        const response = await fetch(`/runs/${currentRunPath}/results.json`);
         if (!response.ok) {
             throw new Error(`Failed to load results: ${response.status}`);
         }
@@ -179,6 +209,7 @@ function renderIterationList() {
     document.getElementById('back-to-runs').addEventListener('click', () => {
         currentEnv = null;
         currentRun = null;
+        currentRunPath = null;
         resultsData = null;
         window.history.pushState({}, '', window.location.pathname);
         renderRunSelector();
@@ -229,7 +260,7 @@ async function selectIteration(iterNum) {
         `;
 
         // Load evaluatee eval
-        const evalPath = `/runs/${currentEnv}/${currentRun}/${iter.evaluatee_eval}`;
+        const evalPath = `/runs/${currentRunPath}/${iter.evaluatee_eval}`;
         const evaluateeData = await loadEvalFile(evalPath);
         html += `
             <div class="tab-content active" id="tab-evaluatee">
@@ -239,7 +270,7 @@ async function selectIteration(iterNum) {
 
         // Load editor eval if present
         if (hasEditor) {
-            const editorPath = `/runs/${currentEnv}/${currentRun}/${iter.editor_eval}`;
+            const editorPath = `/runs/${currentRunPath}/${iter.editor_eval}`;
             const editorData = await loadEvalFile(editorPath);
             html += `
                 <div class="tab-content" id="tab-editor">
@@ -313,10 +344,12 @@ function renderEvalData(evalData, type) {
     let transcriptMessages = null;
 
     if (apiRequests && apiRequests.length > 0) {
-        // Use the last request's messages (most complete conversation state)
-        // Messages are Pydantic model_dump() output with role, content, etc.
-        const lastRequest = apiRequests[apiRequests.length - 1];
-        transcriptMessages = lastRequest.messages || [];
+        // Find the request with the most messages — that's the main conversation.
+        // The last request is often a sub-agent (git analysis, bash policy) with only 2 messages.
+        const mainRequest = apiRequests.reduce((best, req) =>
+            (req.messages || []).length > (best.messages || []).length ? req : best
+        );
+        transcriptMessages = mainRequest.messages || [];
     } else if (sample.messages && sample.messages.length > 0) {
         // Fallback for older evals
         transcriptMessages = sample.messages;

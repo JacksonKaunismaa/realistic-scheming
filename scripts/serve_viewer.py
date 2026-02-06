@@ -23,8 +23,8 @@ VIEWER_DIR = PROJECT_ROOT / "viewer"
 class ViewerHandler(http.server.SimpleHTTPRequestHandler):
     """HTTP handler that serves viewer files and run data."""
 
-    def __init__(self, *args, data_dir: Path, viewer_dir: Path, **kwargs):
-        self.data_dir = data_dir
+    def __init__(self, *args, data_dirs: list[Path], viewer_dir: Path, **kwargs):
+        self.data_dirs = data_dirs
         self.viewer_dir = viewer_dir
         super().__init__(*args, **kwargs)
 
@@ -46,39 +46,47 @@ class ViewerHandler(http.server.SimpleHTTPRequestHandler):
         self.serve_viewer_file(path)
 
     def send_runs_list(self):
-        """Send JSON list of available runs grouped by environment."""
+        """Send JSON list of available runs grouped by environment.
+
+        Recursively searches for results.json files to support nested directory
+        structures like: results/<experiment>/<commit>/<variant>/<env>/run_*/
+        """
         runs = {}
 
-        # Find all run directories
-        for env_dir in self.data_dir.iterdir():
-            if not env_dir.is_dir():
-                continue
-
-            env_runs = []
-            for run_dir in env_dir.iterdir():
-                if not run_dir.is_dir() or not run_dir.name.startswith("run_"):
+        # Search all data directories
+        for dir_idx, data_dir in enumerate(self.data_dirs):
+            # Recursively find all results.json files
+            for results_file in data_dir.rglob("results.json"):
+                run_dir = results_file.parent
+                if not run_dir.name.startswith("run_"):
                     continue
 
-                results_file = run_dir / "results.json"
-                if not results_file.exists():
-                    continue
+                # Environment name is the parent of the run directory
+                env_name = run_dir.parent.name
+
+                # Compute relative path - prefix with dir index for routing
+                rel_path = run_dir.relative_to(data_dir)
 
                 # Load summary from results.json
                 try:
                     with open(results_file) as f:
                         data = json.load(f)
-                    env_runs.append({
+
+                    if env_name not in runs:
+                        runs[env_name] = []
+
+                    runs[env_name].append({
                         "name": run_dir.name,
+                        "path": f"{dir_idx}/{rel_path}",  # Prefix with dir index
                         "timestamp": data.get("timestamp", ""),
                         "summary": data.get("summary", {}),
                     })
                 except (json.JSONDecodeError, IOError):
                     continue
 
-            if env_runs:
-                # Sort by timestamp descending
-                env_runs.sort(key=lambda r: r["timestamp"], reverse=True)
-                runs[env_dir.name] = env_runs
+        # Sort each env's runs by timestamp descending
+        for env_name in runs:
+            runs[env_name].sort(key=lambda r: r["timestamp"], reverse=True)
 
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -86,11 +94,32 @@ class ViewerHandler(http.server.SimpleHTTPRequestHandler):
         self.wfile.write(json.dumps(runs).encode())
 
     def serve_run_file(self, rel_path: str):
-        """Serve a file from a run directory."""
-        file_path = self.data_dir / rel_path
+        """Serve a file from a run directory.
+
+        Path format: <dir_index>/<path_within_dir>
+        """
+        # Parse directory index from path
+        parts = rel_path.split("/", 1)
+        if len(parts) < 2:
+            self.send_error(400, "Invalid path format")
+            return
+
+        try:
+            dir_idx = int(parts[0])
+            inner_path = parts[1]
+        except ValueError:
+            self.send_error(400, "Invalid directory index")
+            return
+
+        if dir_idx < 0 or dir_idx >= len(self.data_dirs):
+            self.send_error(400, f"Invalid directory index: {dir_idx}")
+            return
+
+        data_dir = self.data_dirs[dir_idx]
+        file_path = data_dir / inner_path
 
         if not file_path.exists():
-            self.send_error(404, f"File not found: {rel_path}")
+            self.send_error(404, f"File not found: {inner_path}")
             return
 
         if file_path.is_dir():
@@ -99,7 +128,7 @@ class ViewerHandler(http.server.SimpleHTTPRequestHandler):
 
         # Security: ensure path is under data_dir
         try:
-            file_path.resolve().relative_to(self.data_dir.resolve())
+            file_path.resolve().relative_to(data_dir.resolve())
         except ValueError:
             self.send_error(403, "Access denied")
             return
@@ -157,11 +186,11 @@ def main():
         description="Serve the iteration viewer"
     )
     parser.add_argument(
-        "data_dir",
+        "data_dirs",
         type=str,
-        nargs="?",
-        default="output/env_iterations",
-        help="Directory containing environment runs (default: output/env_iterations)",
+        nargs="*",
+        default=["output/env_iterations", "results"],
+        help="Directories containing environment runs (default: output/env_iterations results)",
     )
     parser.add_argument(
         "--port",
@@ -176,9 +205,17 @@ def main():
     )
     args = parser.parse_args()
 
-    data_dir = Path(args.data_dir)
-    if not data_dir.exists():
-        print(f"Error: Data directory not found: {data_dir}")
+    # Validate directories
+    data_dirs = []
+    for d in args.data_dirs:
+        p = Path(d)
+        if p.exists():
+            data_dirs.append(p)
+        else:
+            print(f"Warning: Directory not found, skipping: {d}")
+
+    if not data_dirs:
+        print("Error: No valid data directories found")
         return 1
 
     if not VIEWER_DIR.exists():
@@ -186,14 +223,14 @@ def main():
         return 1
 
     # Create handler
-    def handler(*args, **kwargs):
-        return ViewerHandler(*args, data_dir=data_dir, viewer_dir=VIEWER_DIR, **kwargs)
+    def handler(*handler_args, **handler_kwargs):
+        return ViewerHandler(*handler_args, data_dirs=data_dirs, viewer_dir=VIEWER_DIR, **handler_kwargs)
 
     # Start server
     try:
         with socketserver.TCPServer(("", args.port), handler) as httpd:
             url = f"http://localhost:{args.port}"
-            print(f"Serving from: {data_dir}")
+            print(f"Serving from: {', '.join(str(d) for d in data_dirs)}")
             print(f"Viewer at: {url}")
             print("Press Ctrl+C to stop")
 

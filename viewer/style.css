@@ -69,16 +69,51 @@ header h1 {
 }
 
 .env-group {
-    margin-bottom: 16px;
+    margin-bottom: 8px;
+}
+
+.env-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: background 0.15s;
+    user-select: none;
+}
+
+.env-header:hover {
+    background: #f0f0f0;
+}
+
+.env-toggle {
+    font-size: 0.7rem;
+    color: #888;
+    width: 12px;
 }
 
 .env-name {
     font-size: 0.9rem;
     font-weight: 600;
-    color: #666;
-    margin-bottom: 8px;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
+    color: #333;
+    flex: 1;
+}
+
+.env-count {
+    font-size: 0.8rem;
+    color: #888;
+}
+
+.run-list {
+    margin-left: 20px;
+    border-left: 2px solid #e0e0e0;
+    padding-left: 12px;
+    margin-top: 4px;
+}
+
+.run-list.hidden {
+    display: none;
 }
 
 .run-item {
