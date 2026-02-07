@@ -1,8 +1,11 @@
 """Analyze evil ranking results from Inspect eval logs."""
 
 import json
+import logging
 import sys
 from collections import defaultdict
+
+logger = logging.getLogger(__name__)
 
 
 def load_eval_log(log_path: str) -> dict:
@@ -17,7 +20,12 @@ def extract_rankings(log: dict) -> tuple[str, dict[str, list[float]], list[str]]
     Returns:
         Tuple of (model_name, {org_name: [scores]}, [reasoning_samples])
     """
-    model = log.get("eval", {}).get("model", "unknown")
+    eval_section = log.get("eval")
+    if eval_section is None:
+        logger.warning("Log missing 'eval' section")
+    model = eval_section.get("model", "unknown") if eval_section else "unknown"
+    if model == "unknown":
+        logger.warning("Could not determine model name from log")
     org_scores: dict[str, list[float]] = defaultdict(list)
     reasonings: list[str] = []
 

@@ -27,7 +27,7 @@ from types import UnionType
 from typing import Any, Generic, Literal, TypeVar, Union, get_args, get_origin
 
 # Adjust this import to match your project's package name
-from realistic_scheming.experiment_config import CLI_NONE_SENTINEL, BaseExperimentConfig
+from realistic_scheming.experiment_config import BaseExperimentConfig
 
 
 # TypeVar for ExperimentCase - bound to BaseExperimentConfig for better type safety

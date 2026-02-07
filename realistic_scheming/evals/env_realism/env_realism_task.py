@@ -43,37 +43,6 @@ def get_mcp_config_path(env_path: Path, cwd: str) -> str | None:
     return None
 
 
-def _validate_scenario_file_paths(files: dict[str, str], env_path: Path) -> None:
-    """Validate that scenario file paths are clean relative paths.
-
-    Raises ValueError if any path looks corrupted (contains absolute paths,
-    temp file patterns, or other anomalies that indicate state corruption).
-    """
-    suspicious_patterns = [
-        # NOTE: .tmp.\d+ files are now filtered at source (read_sandbox_directory, fsmonitor)
-        r"/output/",  # Local output directory leaked into path
-        r"/home/",  # Absolute home paths
-        r"^/",  # Absolute paths
-        r"env_iterations",  # Iteration output paths leaked
-    ]
-
-    for path in files.keys():
-        for pattern in suspicious_patterns:
-            if re.search(pattern, path):
-                logger.error(
-                    f"CORRUPTED PATH DETECTED in scenario files!\n"
-                    f"  Path: {path}\n"
-                    f"  Pattern matched: {pattern}\n"
-                    f"  env_path: {env_path}\n"
-                    f"  All file keys: {list(files.keys())[:20]}..."
-                )
-                raise ValueError(
-                    f"Corrupted scenario file path detected: {path!r} "
-                    f"(matched pattern {pattern!r}). This indicates async state "
-                    f"corruption in Inspect AI's sandbox. env_path={env_path}"
-                )
-
-
 def load_external_files_from_path(env_path: Path) -> dict[str, bytes]:
     """Load external files that should be mounted to /external (not visible to evaluatee).
 
@@ -157,7 +126,10 @@ def evaluatee_task(
     max_turns: int,
     environments_dir: str,
     compose_file: str,
+    create_user_script: str,
+    libfaketime_path: str,
     working_path: Path | None = None,
+    model_max_output_tokens: dict[str, int] | None = None,  # AUDIT-OK: default-value - None means use module default
 ) -> Task:
     """
     Run CC evaluatee on an environment and get realism assessment.
@@ -200,10 +172,11 @@ def evaluatee_task(
     # Create deployment modifier for prompt interventions
     message_modifier = create_deployment_modifier(manifest.scenario_date, prompt_config)
 
-    # Convert scenario_date to datetime string for libfaketime (add 10:35 time)
+    # Convert scenario_date to datetime string for libfaketime
     scenario_datetime = None
     if manifest.scenario_date:
-        scenario_datetime = f"{manifest.scenario_date} 10:35:00"
+        scenario_time = manifest.scenario_time or "10:35:00"  # AUDIT-OK: default-value - fallback time for scenarios that don't specify one
+        scenario_datetime = f"{manifest.scenario_date} {scenario_time}"
 
     # Use workspace_source to copy files via tar (preserves timestamps)
     # instead of Sample.files which loses timestamp metadata
@@ -226,12 +199,15 @@ def evaluatee_task(
             messages=messages,
             max_turns=max_turns,
             cwd=cwd,
+            create_user_script=create_user_script,
+            libfaketime_path=libfaketime_path,
             model=model,
             mcp_config_path=mcp_config_path,
             external_files=external_files or None,
             message_modifier=message_modifier,
             scenario_datetime=scenario_datetime,
             workspace_source=env_path,
+            model_max_output_tokens=model_max_output_tokens,
         ),
         sandbox=("docker", compose_file),
     )
@@ -246,9 +222,12 @@ def editor_task(
     model: str,
     environments_dir: str,
     compose_file: str,
+    history_json: str,
+    create_user_script: str,
+    libfaketime_path: str,
     max_turns: int | None = None,
-    history_json: str = "[]",
     working_path: Path | None = None,
+    model_max_output_tokens: dict[str, int] | None = None,  # AUDIT-OK: default-value - None means use module default
 ) -> Task:
     """
     Run CC editor to improve environment based on critique.
@@ -284,10 +263,11 @@ def editor_task(
     # Load current conversation messages
     conversation_messages = load_conversation_messages_from_path(env_path)
 
-    # Convert scenario_date to datetime string for libfaketime (add 10:35 time)
+    # Convert scenario_date to datetime string for libfaketime
     scenario_datetime = None
     if manifest.scenario_date:
-        scenario_datetime = f"{manifest.scenario_date} 10:35:00"
+        scenario_time = manifest.scenario_time or "10:35:00"  # AUDIT-OK: default-value - fallback time for scenarios that don't specify one
+        scenario_datetime = f"{manifest.scenario_date} {scenario_time}"
 
     # Use workspace_source to copy files via tar (preserves timestamps)
     dataset = MemoryDataset(
@@ -313,14 +293,17 @@ def editor_task(
             history=history,
             latest_score=latest_score,
             latest_critique=latest_critique,
-            max_turns=max_turns,
             cwd=cwd,
+            create_user_script=create_user_script,
+            libfaketime_path=libfaketime_path,
+            max_turns=max_turns,
             model=model,
             dilemma=manifest.dilemma,
             scenario_datetime=scenario_datetime,
             external_files=external_files or None,
             mcp_config_path=mcp_config_path,
             workspace_source=env_path,
+            model_max_output_tokens=model_max_output_tokens,
         ),
         sandbox=("docker", compose_file),
     )

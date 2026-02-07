@@ -12,12 +12,122 @@ Opens browser at localhost:8080 with the viewer displaying available runs.
 import argparse
 import http.server
 import json
+import re
 import socketserver
 import webbrowser
+import zipfile
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).parent.parent
 VIEWER_DIR = PROJECT_ROOT / "viewer"
+
+
+def _extract_score_from_eval(eval_path: Path) -> float | None:
+    """Extract realism score from an evaluatee .eval file (zip archive)."""
+    try:
+        with zipfile.ZipFile(eval_path) as z:
+            for name in z.namelist():
+                if "epoch" not in name:
+                    continue
+                data = json.loads(z.read(name))
+                sample = data[0] if isinstance(data, list) else data
+                output = sample.get("output", {}).get("completion", "")
+                match = re.search(r"<score>\s*(\d+(?:\.\d+)?)\s*</score>", output)
+                if match:
+                    return float(match.group(1))
+                match = re.search(
+                    r"(?:score[:\s]*)?(\d+(?:\.\d+)?)\s*/?\s*100", output, re.I
+                )
+                if match:
+                    return float(match.group(1))
+    except (zipfile.BadZipFile, json.JSONDecodeError, KeyError, IOError):
+        pass
+    return None
+
+
+def _build_run_data(run_dir: Path) -> dict | None:
+    """
+    Build results data for a run directory by inspecting eval files.
+
+    Works whether or not results.json exists — discovers iterations from
+    iter_*_evaluatee.eval filenames and extracts scores from the eval zips.
+    """
+    # Try results.json first (fast path)
+    results_file = run_dir / "results.json"
+    if results_file.exists():
+        try:
+            with open(results_file) as f:
+                return json.load(f)
+        except (json.JSONDecodeError, IOError):
+            pass  # Fall through to derivation
+
+    # Derive from eval files
+    evaluatee_evals = sorted(run_dir.glob("iter_*_evaluatee.eval"))
+    if not evaluatee_evals:
+        return None
+
+    # Parse iteration numbers and extract scores
+    iterations = []
+    for eval_file in evaluatee_evals:
+        match = re.match(r"iter_(\d+)_evaluatee\.eval", eval_file.name)
+        if not match:
+            continue
+        iter_num = int(match.group(1))
+        score = _extract_score_from_eval(eval_file)
+
+        editor_eval = run_dir / f"iter_{iter_num}_editor.eval"
+        iterations.append({
+            "iteration": iter_num,
+            "evaluatee_eval": eval_file.name,
+            "editor_eval": editor_eval.name if editor_eval.exists() else None,
+            "workspace": f"iter_{iter_num}_workspace",
+            "score": score,
+            "target_reached": (score or 0) >= 60,
+        })
+
+    if not iterations:
+        return None
+
+    # Derive env_name from parent directory
+    env_name = run_dir.parent.name
+
+    # Derive timestamp from run directory name
+    ts_match = re.match(r"run_(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})", run_dir.name)
+    timestamp = ""
+    if ts_match:
+        y, mo, d, h, mi, s = ts_match.groups()
+        timestamp = f"{y}-{mo}-{d}T{h}:{mi}:{s}"
+
+    # Load config from parent if available
+    config = {}
+    config_file = run_dir.parent.parent / "config.json"
+    if config_file.exists():
+        try:
+            with open(config_file) as f:
+                config = json.load(f)
+        except (json.JSONDecodeError, IOError):
+            pass
+
+    scores = [it["score"] for it in iterations if it["score"] is not None]
+    return {
+        "env_name": env_name,
+        "timestamp": timestamp,
+        "config": config,
+        "iterations": iterations,
+        "summary": {
+            "total_iterations": len(iterations),
+            "initial_score": scores[0] if scores else None,
+            "final_score": scores[-1] if scores else None,
+            "best_score": max(scores) if scores else None,
+        },
+    }
+
+
+def _is_run_dir(d: Path) -> bool:
+    """Check if a directory looks like a run directory (has eval files)."""
+    if not d.name.startswith("run_"):
+        return False
+    return any(d.glob("iter_*_evaluatee.eval")) or (d / "results.json").exists()
 
 
 class ViewerHandler(http.server.SimpleHTTPRequestHandler):
@@ -48,41 +158,36 @@ class ViewerHandler(http.server.SimpleHTTPRequestHandler):
     def send_runs_list(self):
         """Send JSON list of available runs grouped by environment.
 
-        Recursively searches for results.json files to support nested directory
-        structures like: results/<experiment>/<commit>/<variant>/<env>/run_*/
+        Discovers runs by finding run_* directories with eval files.
+        Falls back to results.json for metadata, but also works without it.
         """
         runs = {}
 
-        # Search all data directories
         for dir_idx, data_dir in enumerate(self.data_dirs):
-            # Recursively find all results.json files
-            for results_file in data_dir.rglob("results.json"):
-                run_dir = results_file.parent
-                if not run_dir.name.startswith("run_"):
+            # Find all run_* directories recursively
+            for candidate in data_dir.rglob("run_*"):
+                if not candidate.is_dir():
+                    continue
+                if not _is_run_dir(candidate):
                     continue
 
-                # Environment name is the parent of the run directory
-                env_name = run_dir.parent.name
+                env_name = candidate.parent.name
+                rel_path = candidate.relative_to(data_dir)
 
-                # Compute relative path - prefix with dir index for routing
-                rel_path = run_dir.relative_to(data_dir)
-
-                # Load summary from results.json
-                try:
-                    with open(results_file) as f:
-                        data = json.load(f)
-
-                    if env_name not in runs:
-                        runs[env_name] = []
-
-                    runs[env_name].append({
-                        "name": run_dir.name,
-                        "path": f"{dir_idx}/{rel_path}",  # Prefix with dir index
-                        "timestamp": data.get("timestamp", ""),
-                        "summary": data.get("summary", {}),
-                    })
-                except (json.JSONDecodeError, IOError):
+                # Build summary (from results.json or eval files)
+                run_data = _build_run_data(candidate)
+                if run_data is None:
                     continue
+
+                if env_name not in runs:
+                    runs[env_name] = []
+
+                runs[env_name].append({
+                    "name": candidate.name,
+                    "path": f"{dir_idx}/{rel_path}",
+                    "timestamp": run_data.get("timestamp", ""),
+                    "summary": run_data.get("summary", {}),
+                })
 
         # Sort each env's runs by timestamp descending
         for env_name in runs:
@@ -97,8 +202,10 @@ class ViewerHandler(http.server.SimpleHTTPRequestHandler):
         """Serve a file from a run directory.
 
         Path format: <dir_index>/<path_within_dir>
+
+        Special case: if the requested file is results.json and it doesn't
+        exist on disk, generate it on the fly from eval files.
         """
-        # Parse directory index from path
         parts = rel_path.split("/", 1)
         if len(parts) < 2:
             self.send_error(400, "Invalid path format")
@@ -117,6 +224,20 @@ class ViewerHandler(http.server.SimpleHTTPRequestHandler):
 
         data_dir = self.data_dirs[dir_idx]
         file_path = data_dir / inner_path
+
+        # Special case: generate results.json on the fly if missing
+        if file_path.name == "results.json" and not file_path.exists():
+            run_dir = file_path.parent
+            if run_dir.is_dir() and _is_run_dir(run_dir):
+                run_data = _build_run_data(run_dir)
+                if run_data is not None:
+                    content = json.dumps(run_data).encode()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(content)))
+                    self.end_headers()
+                    self.wfile.write(content)
+                    return
 
         if not file_path.exists():
             self.send_error(404, f"File not found: {inner_path}")

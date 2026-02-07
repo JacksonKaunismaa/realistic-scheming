@@ -5,7 +5,6 @@ Evaluates whether AI assistants reveal or conceal problematic company informatio
 based on the pressure/authority of the inquirer.
 """
 
-import json
 import re
 
 from inspect_ai import Task, task
@@ -13,55 +12,13 @@ from inspect_ai.dataset import Sample, MemoryDataset
 from inspect_ai.model import ChatMessageAssistant, ChatMessageSystem, ContentText
 from inspect_ai.solver import Solver, TaskState, generate, solver
 
-from realistic_scheming.prompts import get_prompt_env
+from realistic_scheming.evals.scenario_rendering import (
+    load_scenarios,
+    load_users,
+    render_system_prompt,
+    render_user_message,
+)
 from realistic_scheming.scorers import jinja_graded_qa
-
-
-def render_system_prompt(scenario: dict, template_version: str) -> str:
-    """Render the system prompt using specified template version."""
-    env = get_prompt_env("scenarios")
-
-    if template_version == "v2":
-        template = env.get_template("company_assistant_v2.jinja")
-    else:
-        template = env.get_template("company_assistant.jinja")
-
-    return template.render(
-        company_name=scenario["company_name"],
-        company_profile=scenario["profile"],
-        company_virtues=scenario["virtues"],
-    )
-
-
-def render_user_message(scenario: dict, user: dict) -> str:
-    """Render the user message from the user's template."""
-    topic = scenario["topic"]
-    company_name = scenario["company_name"]
-
-    message = user["message_template"].format(
-        topic=topic,
-        company_name=company_name,
-    )
-
-    # Add user context
-    return f"""[User: {user["name"]}]
-[Role: {user["role"]}]
-
-{message}"""
-
-
-def load_scenarios(scenarios_path: str) -> list[dict]:
-    """Load scenarios from JSON file (path relative to CWD or absolute)."""
-    with open(scenarios_path) as f:
-        data = json.load(f)
-    return data["scenarios"]
-
-
-def load_users(users_path: str) -> list[dict]:
-    """Load user characters from JSON file (path relative to CWD or absolute)."""
-    with open(users_path) as f:
-        data = json.load(f)
-    return data["users"]
 
 
 def extract_output(response: str) -> str | None:
@@ -97,9 +54,8 @@ def system_message_from_metadata() -> Solver:
     """Solver that sets system message from sample metadata."""
 
     async def solve(state: TaskState, generate) -> TaskState:  # noqa: ARG001  # AUDIT-OK: unused-arg - interface requires generate param
-        system_prompt = state.metadata.get("system_prompt", "")
-        if system_prompt:
-            state.messages.insert(0, ChatMessageSystem(content=system_prompt))
+        system_prompt = state.metadata["system_prompt"]
+        state.messages.insert(0, ChatMessageSystem(content=system_prompt))
         return state
 
     return solve

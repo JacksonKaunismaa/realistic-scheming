@@ -58,7 +58,9 @@ class PersonaGenerator:
             response = await model.generate(input=prompt)
             if not response.message:
                 raise RuntimeError("Model returned no message")
-            return response.message.text or ""
+            if response.message.text is None:
+                raise RuntimeError("Model returned no text in message")
+            return response.message.text
 
     async def generate_archetypes(self, n_archetypes: int) -> list[dict]:
         """Generate high-level persona archetypes."""

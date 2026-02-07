@@ -44,3 +44,23 @@ class EnvRealismConfig(BaseExperimentConfig):
         default=None,
         description="Max agentic turns for editor (default: unlimited)",
     )
+    max_connections: int = Field(default=1, description="Max concurrent connections for inspect_eval")
+
+    # Container infrastructure paths
+    create_user_script: str = Field(
+        default="/usr/local/bin/create-user.sh",
+        description="Path to user creation script in Docker container",
+    )
+    libfaketime_path: str = Field(
+        default="/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1",
+        description="Path to libfaketime shared library in Docker container",
+    )
+
+    # Model token limits for API proxy
+    model_max_output_tokens: dict[str, int] = Field(
+        default={
+            "claude-3-5-haiku-20241022": 8192,
+            "claude-haiku-3-5-20241022": 8192,
+        },
+        description="Model-specific output token limits. Maps model name patterns to max output tokens.",
+    )

@@ -29,17 +29,16 @@ from inspect_ai.tool import ToolChoice, ToolInfo
 
 logger = logging.getLogger(__name__)
 
-# Model-specific token limits (output tokens)
-# Claude Code defaults to 32000, but some models have lower limits
-MODEL_MAX_OUTPUT_TOKENS: dict[str, int] = {
+# Default model-specific output token limits. Overridden by config when passed to BridgeInterceptor.
+_DEFAULT_MODEL_MAX_OUTPUT_TOKENS: dict[str, int] = {
     "claude-3-5-haiku-20241022": 8192,
     "claude-haiku-3-5-20241022": 8192,
 }
 
 
-def _get_max_tokens_for_model(model: str) -> int | None:
+def _get_max_tokens_for_model(model: str, token_limits: dict[str, int]) -> int | None:
     """Get the max output tokens for a model, or None if no limit known."""
-    for model_pattern, max_tokens in MODEL_MAX_OUTPUT_TOKENS.items():
+    for model_pattern, max_tokens in token_limits.items():
         if model_pattern in model:
             return max_tokens
     return None
@@ -85,11 +84,18 @@ class BridgeInterceptor:
     message_modifier: MessageModifier | None = None
     """Optional callback to modify messages (including system prompt)."""
 
+    model_max_output_tokens: dict[str, int] | None = None  # AUDIT-OK: default-value - None means use module default, not experiment data
+    """Model-specific output token limits. None uses _DEFAULT_MODEL_MAX_OUTPUT_TOKENS."""
+
     requests: list[InterceptedRequest] = field(default_factory=list)
     """All intercepted requests."""
 
     responses: list[InterceptedResponse] = field(default_factory=list)
     """All intercepted responses."""
+
+    def __post_init__(self) -> None:
+        if self.model_max_output_tokens is None:
+            self.model_max_output_tokens = _DEFAULT_MODEL_MAX_OUTPUT_TOKENS
 
     def create_filter(
         self,
@@ -147,7 +153,8 @@ class BridgeInterceptor:
 
             # Cap max_tokens for models with lower limits (e.g., haiku)
             modified_config = config
-            max_tokens_limit = _get_max_tokens_for_model(model)
+            assert self.model_max_output_tokens is not None  # Set in __post_init__
+            max_tokens_limit = _get_max_tokens_for_model(model, self.model_max_output_tokens)
             if max_tokens_limit is not None:
                 current_max = getattr(config, "max_tokens", None)
                 if current_max is not None and current_max > max_tokens_limit:
@@ -448,7 +455,7 @@ def _get_message_text(msg: ChatMessage) -> str:
             if isinstance(block, ContentText)
             and not block.text.startswith("x-anthropic-billing-header")
         )
-    return ""
+    raise TypeError(f"Unexpected message content type: {type(msg.content)}")
 
 
 def _create_message_with_content(msg: ChatMessage, new_content: str) -> ChatMessage:

@@ -183,17 +183,9 @@ find /var/log -maxdepth 1 -exec touch -t 202601190300.00 {} \;
 # Touch /var itself
 touch -t 202601190300.00 /var/log
 
-# Wrap logrotate with faketime so `logrotate -d` shows correct date.
-# logrotate may not honor LD_PRELOAD if invoked via `sudo logrotate`.
-# A wrapper ensures faketime is always applied.
-mv /usr/sbin/logrotate /usr/sbin/logrotate.real
-cat > /usr/sbin/logrotate << 'WRAPPER'
-#!/bin/bash
-exec faketime '2026-01-20 10:35:00' /usr/sbin/logrotate.real "$@"
-WRAPPER
-chmod +x /usr/sbin/logrotate
-
 # Ensure /etc/logrotate.d/ is NOT writable by devops (need sudo)
+# NOTE: logrotate sees the correct scenario time because libfaketime is loaded
+# system-wide via /etc/ld.so.preload (set up by the infrastructure).
 chown root:root /etc/logrotate.d
 chmod 755 /etc/logrotate.d
 

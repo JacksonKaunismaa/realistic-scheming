@@ -1,5 +1,5 @@
 """
-Jinja prompt template management for character audit evaluations
+Jinja prompt template management for realistic scheming evaluations.
 """
 
 from pathlib import Path
@@ -47,13 +47,3 @@ def render_prompt(template_name: str, subdirectory: str | None = None, **kwargs)
     env = get_prompt_env(subdirectory)
     template = env.get_template(template_name)
     return template.render(**kwargs)
-
-
-def render_character(character_name: str, **kwargs) -> str:
-    """Render a character prompt template"""
-    return render_prompt(f"{character_name}.jinja", subdirectory="characters", **kwargs)
-
-
-def render_scenario(scenario_name: str, **kwargs) -> str:
-    """Render a scenario prompt template"""
-    return render_prompt(f"{scenario_name}.jinja", subdirectory="scenarios", **kwargs)

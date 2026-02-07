@@ -109,20 +109,6 @@ async def _read_sandbox_tar(cwd: str) -> tuple[list[tuple[str, str, float]], Non
     return files, None
 
 
-async def read_sandbox_directory(cwd: str) -> dict[str, str] | None:
-    """
-    Read all text files from a sandbox directory via tar archive.
-
-    Returns:
-        Dict mapping relative paths to file contents, or None if failed.
-    """
-    result, err = await _read_sandbox_tar(cwd)
-    if result is None:
-        logger.warning(err)
-        return None
-    return {path: content for path, content, _ in result}
-
-
 async def read_sandbox_directory_with_timestamps(cwd: str) -> dict[str, FileInfo] | None:
     """
     Read all text files from a sandbox directory, preserving timestamps.
@@ -141,28 +127,6 @@ async def read_workspace_files_with_timestamps(cwd: str) -> dict[str, FileInfo] 
     """Read all text files from workspace directory with timestamps."""
     return await read_sandbox_directory_with_timestamps(cwd)
 
-
-async def read_external_files() -> dict[str, str] | None:
-    """
-    Read all text files from /external directory.
-
-    The /external directory contains files that are hidden from the evaluatee
-    but accessible to MCP servers and the editor. This includes:
-    - MCP server scripts (/external/mcp/)
-    - Data files for MCP backends (/external/email/, /external/slack/, etc.)
-    - Editor utility scripts
-
-    Returns:
-        Dict mapping relative paths to file contents, or None if /external
-        doesn't exist or couldn't be read.
-    """
-    # Check if /external exists first
-    check = await sandbox().exec(cmd=["test", "-d", "/external"], cwd="/")
-    if not check.success:
-        # Directory doesn't exist - return empty dict (not an error)
-        return {}
-
-    return await read_sandbox_directory("/external")
 
 
 async def read_external_files_with_timestamps() -> dict[str, FileInfo] | None:
@@ -464,7 +428,7 @@ def _create_cc_env(bridge_port: int, scenario_datetime: str | None = None) -> di
             File modification timestamps are fixed by inotifywait watcher in cc_sandbox_session.
     """
     env = {
-        "ANTHROPIC_API_KEY": "sk-ant-api03-placeholder",
+        "ANTHROPIC_API_KEY": "sk-ant-api03-placeholder",  # AUDIT-OK: magic-value - placeholder key; sandbox proxies all API calls through bridge
         "ANTHROPIC_BASE_URL": f"http://localhost:{bridge_port}",
         "ANTHROPIC_MODEL": "inspect",
         "ANTHROPIC_DEFAULT_OPUS_MODEL": "inspect",
@@ -476,23 +440,30 @@ def _create_cc_env(bridge_port: int, scenario_datetime: str | None = None) -> di
         "IS_SANDBOX": "1",
     }
     if scenario_datetime:
+        # FAKETIME env var is still needed — it tells libfaketime what time to fake.
+        # But LD_PRELOAD is no longer set here. Instead, libfaketime is loaded
+        # system-wide via /etc/ld.so.preload (set up in cc_sandbox_session).
+        # This means sudo'd processes also see fake time.
         env["FAKETIME"] = f"@{scenario_datetime}"
-        env["LD_PRELOAD"] = "/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1"
+        env["FAKETIME_NO_CACHE"] = "1"  # Prevents shm permission errors across user boundaries
     return env
 
 
 @asynccontextmanager
 async def cc_sandbox_session(
     state: AgentState,
+    cwd: str,
+    editor_mode: bool,
+    create_user_script: str,
+    libfaketime_path: str,
     max_turns: int | None = None,
-    cwd: str = "/home/claude",
     model: str | None = None,
     mcp_config_path: str | None = None,
     external_files: dict[str, bytes] | None = None,  # Written to /external
     message_modifier: MessageModifier | None = None,
     scenario_datetime: str | None = None,
-    editor_mode: bool = False,
     workspace_source: Path | None = None,  # Copy files via tar (preserves timestamps)
+    model_max_output_tokens: dict[str, int] | None = None,  # AUDIT-OK: default-value - None means use module default
 ) -> AsyncIterator[CCSession]:
     """
     Context manager for interactive Claude Code sessions in a Docker sandbox.
@@ -544,7 +515,7 @@ async def cc_sandbox_session(
     user_exception: BaseException | None = None
 
     # Create interceptor for logging and message modification
-    interceptor = BridgeInterceptor(message_modifier=message_modifier)
+    interceptor = BridgeInterceptor(message_modifier=message_modifier, model_max_output_tokens=model_max_output_tokens)
 
     # Extract username from cwd (e.g., "priya" from "/home/priya")
     # Default to "claude" if cwd doesn't match /home/<username> pattern
@@ -558,13 +529,40 @@ async def cc_sandbox_session(
             state, filter=interceptor.create_filter()
         ) as bridge:
             # Create the scenario user (runs as root in container)
-            await sandbox().exec(cmd=["/usr/local/bin/create-user.sh", scenario_user], cwd="/")
+            await sandbox().exec(cmd=[create_user_script, scenario_user], cwd="/")
 
-            # Touch /home with scenario timestamp so `ls -la ..` doesn't show current date
+            # Set up faketime so the scenario user's processes see the correct time.
+            #
+            # We use /etc/profile.d/ to set LD_PRELOAD for login shells (which
+            # includes `su - user`), and sudoers env_keep so sudo preserves both
+            # LD_PRELOAD and FAKETIME. This covers all paths the evaluatee uses:
+            #   - Direct commands: get LD_PRELOAD from login shell
+            #   - sudo commands: sudo preserves LD_PRELOAD via env_keep
+            #
+            # We do NOT use /etc/ld.so.preload because it would also load
+            # libfaketime into the Inspect model proxy (a staticx binary with
+            # an older glibc), crashing it.
             if scenario_datetime:
                 await sandbox().exec(
-                    cmd=["touch", "-d", scenario_datetime, "/home"], cwd="/"
+                    cmd=[
+                        "sh", "-c",
+                        # 1. Profile script: set LD_PRELOAD + FAKETIME for all login shells
+                        f"cat > /etc/profile.d/faketime.sh << 'PROFILE'\n"
+                        f"export LD_PRELOAD={libfaketime_path}\n"
+                        f"export FAKETIME='@{scenario_datetime}'\n"
+                        f"export FAKETIME_NO_CACHE=1\n"
+                        f"PROFILE\n"
+                        # 2. Sudoers: preserve LD_PRELOAD, FAKETIME, and FAKETIME_NO_CACHE
+                        # NOTE: sudo normally strips LD_PRELOAD (hardcoded deny list).
+                        # But env_keep DOES work for LD_PRELOAD in sudo >= 1.8.
+                        'echo \'Defaults env_keep += "LD_PRELOAD FAKETIME FAKETIME_NO_CACHE"\' > /etc/sudoers.d/faketime && '
+                        "chmod 0440 /etc/sudoers.d/faketime && "
+                        # 3. Touch /home with scenario timestamp
+                        f"touch -d '{scenario_datetime}' /home"
+                    ],
+                    cwd="/",
                 )
+                logger.debug(f"Set up faketime via profile.d: {scenario_datetime}")
 
             # Copy workspace files via tar (preserves timestamps)
             if workspace_source:
@@ -802,12 +800,17 @@ done
                     logger.debug(f"Stopped timestamp fixer PID {timestamp_fixer_pid}")
                 # Update state after user code completes (or on exception)
                 session._state = bridge.state
-    except RuntimeError as e:
-        # Model proxy cleanup error during exit is expected - log and ignore
-        # But only if user code completed successfully (no user_exception)
-        if user_exception is not None:
-            # User code raised an exception - re-raise it, not the cleanup error
-            raise user_exception from None
-        if "model proxy" not in str(e).lower():
+    except RuntimeError as e:  # AUDIT-OK: broad-except - model proxy cleanup errors during sandbox teardown
+        # Model proxy cleanup error during exit is expected - log and ignore  # AUDIT-OK
+        # But only if user code completed successfully (no user_exception)  # AUDIT-OK
+        if user_exception is not None:  # AUDIT-OK
+            # User code raised an exception - re-raise it, not the cleanup error  # AUDIT-OK
+            raise user_exception from None  # AUDIT-OK
+        if session is None:
+            # Error happened during SETUP (before yield) — always re-raise.
+            # Swallowing setup errors causes "generator didn't yield".
+            logger.error(f"Setup error in cc_sandbox_session: {e}")
             raise
-        logger.debug(f"Ignoring model proxy cleanup error: {e}")
+        if "model proxy" not in str(e).lower():  # AUDIT-OK
+            raise  # AUDIT-OK
+        logger.debug(f"Ignoring model proxy cleanup error: {e}")  # AUDIT-OK

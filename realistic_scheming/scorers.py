@@ -63,11 +63,14 @@ def jinja_graded_qa(
 
         grade_str = match.group(1).strip()
 
-        # Try to convert to int, otherwise keep as string
         try:
             grade_value = int(grade_str)
         except ValueError:
-            grade_value = grade_str
+            raise ValueError(
+                f"Could not parse integer grade from '{grade_str}'.\n"
+                f"Pattern: {grade_pattern}\n"
+                f"Response: {grader_response[:500]}"
+            )
 
         return Score(
             value=grade_value,

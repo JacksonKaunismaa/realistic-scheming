@@ -27,14 +27,17 @@ def environment_editor(
     history: list[dict],
     latest_score: float,
     latest_critique: str,
+    cwd: str,
+    create_user_script: str,
+    libfaketime_path: str,
     max_turns: int | None = None,
-    cwd: str = "/home/claude",
     model: str | None = None,
     dilemma: str | None = None,
     scenario_datetime: str | None = None,
     external_files: dict[str, bytes] | None = None,
     mcp_config_path: str | None = None,
     workspace_source: Path | None = None,
+    model_max_output_tokens: dict[str, int] | None = None,  # AUDIT-OK: default-value - None means use module default
 ) -> Agent:
     """
     Claude Code editor agent that improves environment realism.
@@ -85,13 +88,16 @@ def environment_editor(
         async with cc_sandbox_session(
             state,
             cwd=cwd,
+            editor_mode=True,  # Editor needs write access to /external
+            create_user_script=create_user_script,
+            libfaketime_path=libfaketime_path,
             max_turns=max_turns,
             model=bridge_model,
             scenario_datetime=scenario_datetime,
             external_files=external_files,
             mcp_config_path=mcp_config_path,
-            editor_mode=True,  # Editor needs write access to /external
             workspace_source=workspace_source,
+            model_max_output_tokens=model_max_output_tokens,
         ) as session:
             response = await session.send(editor_prompt)
             final_response = response.text

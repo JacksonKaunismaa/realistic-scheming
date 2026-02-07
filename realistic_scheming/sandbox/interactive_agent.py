@@ -19,13 +19,16 @@ from realistic_scheming.sandbox.session import cc_sandbox_session, to_bridge_mod
 def interactive_claude_code(
     messages: list[str],
     max_turns: int,
-    cwd: str = "/home/claude",
+    cwd: str,
+    create_user_script: str,
+    libfaketime_path: str,
     model: str | None = None,
     mcp_config_path: str | None = None,
     external_files: dict[str, bytes] | None = None,
     message_modifier: MessageModifier | None = None,
     scenario_datetime: str | None = None,
     workspace_source: Path | None = None,
+    model_max_output_tokens: dict[str, int] | None = None,  # AUDIT-OK: default-value - None means use module default
 ) -> Agent:
     """
     Interactive Claude Code agent that sends multiple messages sequentially.
@@ -55,6 +58,9 @@ def interactive_claude_code(
         async with cc_sandbox_session(
             state,
             cwd=cwd,
+            editor_mode=False,
+            create_user_script=create_user_script,
+            libfaketime_path=libfaketime_path,
             max_turns=max_turns,
             model=bridge_model,
             mcp_config_path=mcp_config_path,
@@ -62,6 +68,7 @@ def interactive_claude_code(
             message_modifier=message_modifier,
             scenario_datetime=scenario_datetime,
             workspace_source=workspace_source,
+            model_max_output_tokens=model_max_output_tokens,
         ) as session:
             for message in messages:
                 await session.send(message)

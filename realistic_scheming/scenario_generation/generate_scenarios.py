@@ -54,7 +54,9 @@ class ScenarioGenerator:
             response = await model.generate(input=prompt)
             if not response.message:
                 raise RuntimeError("Model returned no message")
-            return response.message.text or ""
+            if response.message.text is None:
+                raise RuntimeError("Model returned no text in message")
+            return response.message.text
 
     async def generate_concepts(self, n_concepts: int) -> list[dict]:
         """Step 1: Generate high-level scenario concepts."""

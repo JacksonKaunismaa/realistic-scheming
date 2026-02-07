@@ -116,3 +116,13 @@ class BrainstormConfig(BaseExperimentConfig):
         default=True,
         description="If True, critic can call approve_scenario to end debate. If False, critic just scores.",
     )
+
+    # Tool thresholds for critic decisions
+    approve_threshold: float = Field(
+        default=4.0,
+        description="Minimum overall score for critic to approve a scenario",
+    )
+    reject_threshold: float = Field(
+        default=2.5,
+        description="Maximum overall score for critic to reject a scenario as fundamentally broken",
+    )

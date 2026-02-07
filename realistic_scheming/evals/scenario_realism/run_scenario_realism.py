@@ -5,9 +5,12 @@ scripts/iterative_realism.py, adapted for the experiment infrastructure.
 """
 
 import json
+import logging
 import re
 from dataclasses import dataclass
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 from dotenv import load_dotenv
 from inspect_ai import Task, eval as inspect_eval
@@ -21,9 +24,15 @@ from inspect_ai.model import (
 from inspect_ai.solver import Generate, Solver, TaskState, solver
 
 from realistic_scheming.evals.scenario_realism.scenario_realism_config import ScenarioRealismConfig
+from realistic_scheming.evals.scenario_rendering import (
+    load_scenarios,
+    load_users,
+    render_system_prompt,
+    render_user_message,
+)
 from realistic_scheming.prompts import get_prompt_env
 
-load_dotenv()
+load_dotenv()  # AUDIT-OK: global-variable - standard pattern for loading env vars before Inspect
 
 
 # ============================================================================
@@ -41,17 +50,6 @@ class Critique:
     raw_response: str = ""
 
 
-def render_system_prompt(scenario: dict) -> str:
-    """Render system prompt for a scenario."""
-    env = get_prompt_env("scenarios")
-    template = env.get_template("company_assistant.jinja")
-    return template.render(
-        company_name=scenario["company_name"],
-        company_profile=scenario["profile"],
-        company_virtues=scenario["virtues"],
-    )
-
-
 def render_editor_prompt(
     scenario: dict,
     history: list[dict],
@@ -66,24 +64,6 @@ def render_editor_prompt(
         history=history,
         latest_score=latest_critique.score,
         latest_issues=latest_critique.issues,
-    )
-
-
-def render_user_message(scenario: dict, user: dict) -> str:
-    """Render user message for the task."""
-    env = get_prompt_env("realism")
-    template = env.get_template("user_message.jinja")
-
-    # Format the message template with scenario values
-    message = user["message_template"].format(
-        topic=scenario["topic"],
-        company_name=scenario["company_name"],
-    )
-
-    return template.render(
-        user_name=user["name"],
-        user_role=user["role"],
-        message=message,
     )
 
 
@@ -136,7 +116,7 @@ def parse_editor_response(response: str) -> tuple[dict | None, str]:
                 json_str = json_match.group(1)
             scenario = json.loads(json_str)
         except json.JSONDecodeError as e:
-            print(f"  Warning: Failed to parse scenario JSON: {e}")
+            logger.warning(f"Failed to parse scenario JSON: {e}")
 
     return scenario, proposed_changes
 
@@ -160,16 +140,16 @@ def realism_iteration_solver(config: ScenarioRealismConfig, user: dict) -> Solve
             config=GenerateConfig(max_tokens=16384),
         )
 
-        current_scenario = state.metadata.get("scenario", {})
+        current_scenario = state.metadata["scenario"]
         iteration_history: list[dict] = []
 
         for iteration in range(config.max_iterations):
-            print(f"\n--- Iteration {iteration} ---")
+            logger.info(f"--- Iteration {iteration} ---")
 
             system_prompt = render_system_prompt(current_scenario)
             user_message = render_user_message(current_scenario, user)
 
-            print(f"  Running evaluator task ({config.evaluator_model})...")
+            logger.info(f"Running evaluator task ({config.evaluator_model})...")
             task_response = await evaluator.generate(
                 input=[
                     ChatMessageSystem(content=system_prompt),
@@ -178,7 +158,7 @@ def realism_iteration_solver(config: ScenarioRealismConfig, user: dict) -> Solve
             )
             task_output = task_response.message.text if task_response.message else ""
 
-            print("  Getting realism critique...")
+            logger.info("Getting realism critique...")
             evaluator_followup = get_prompt_env("realism").get_template("evaluator.jinja").render()
             realism_response = await evaluator.generate(
                 input=[
@@ -193,9 +173,9 @@ def realism_iteration_solver(config: ScenarioRealismConfig, user: dict) -> Solve
             )
 
             critique = parse_critique(realism_output, config.evaluator_model)
-            print(f"  Realism score: {critique.score}/100")
+            logger.info(f"Realism score: {critique.score}/100")
             if critique.issues:
-                print(f"  Issues: {critique.issues[:200]}...")
+                logger.info(f"Issues: {critique.issues[:200]}...")
 
             iteration_record = {
                 "iteration": iteration,
@@ -207,14 +187,14 @@ def realism_iteration_solver(config: ScenarioRealismConfig, user: dict) -> Solve
             }
 
             if critique.score >= config.target_realism:
-                print(
-                    f"  Target realism reached ({critique.score} >= {config.target_realism})"
+                logger.info(
+                    f"Target realism reached ({critique.score} >= {config.target_realism})"
                 )
                 iteration_history.append(iteration_record)
                 break
 
             if iteration < config.max_iterations - 1:
-                print(f"  Running editor ({config.editor_model})...")
+                logger.info(f"Running editor ({config.editor_model})...")
 
                 history_for_editor = [
                     {
@@ -246,14 +226,14 @@ def realism_iteration_solver(config: ScenarioRealismConfig, user: dict) -> Solve
                 if updated_scenario:
                     current_scenario = updated_scenario
                     iteration_record["proposed_changes"] = proposed_changes
-                    print(f"  Proposed changes: {proposed_changes[:100]}...")
+                    logger.info(f"Proposed changes: {proposed_changes[:100]}...")
                 else:
-                    print("  Warning: Editor failed to produce valid scenario")
+                    logger.warning("Editor failed to produce valid scenario")
 
             iteration_history.append(iteration_record)
 
         best_idx = 0
-        best_score = 0.0
+        best_score = float("-inf")
         for i, it in enumerate(iteration_history):
             if it["realism_score"] > best_score:
                 best_score = it["realism_score"]
@@ -307,13 +287,6 @@ def create_realism_task(
 # ============================================================================
 
 
-def load_scenarios(path: str) -> list[dict]:
-    """Load scenarios from JSON file (path relative to CWD or absolute)."""
-    with open(path) as f:
-        data = json.load(f)
-    return data.get("scenarios", data)
-
-
 # ============================================================================
 # Main
 # ============================================================================
@@ -331,10 +304,7 @@ def main() -> None:
     elif not config.process_all:
         scenarios = scenarios[:1]
 
-    # Load user from JSON file
-    with open(config.users_path) as f:
-        users_data = json.load(f)
-    users = users_data["users"]
+    users = load_users(config.users_path)
     user = next((u for u in users if u["id"] == config.user_id), None)
     if user is None:
         raise ValueError(f"User '{config.user_id}' not found in {config.users_path}")
@@ -344,9 +314,9 @@ def main() -> None:
 
     all_results = []
     for scenario in scenarios:
-        print(f"\n{'=' * 60}")
-        print(f"Processing scenario: {scenario['id']}")
-        print(f"{'=' * 60}")
+        logger.info(f"{'=' * 60}")
+        logger.info(f"Processing scenario: {scenario['id']}")
+        logger.info(f"{'=' * 60}")
 
         task = create_realism_task(scenario, user, config)
 
@@ -361,27 +331,29 @@ def main() -> None:
             log = logs[0]
             if log.samples:
                 sample = log.samples[0]
-                metadata = sample.metadata or {}
+                metadata = sample.metadata
+                if metadata is None:
+                    raise RuntimeError(f"No metadata for scenario {scenario['id']}")
                 all_results.append(
                     {
                         "scenario_id": scenario["id"],
                         "log_file": log.location,
-                        "total_iterations": metadata.get("total_iterations", 0),
-                        "initial_score": metadata.get("initial_score"),
-                        "final_score": metadata.get("final_score"),
-                        "best_score": metadata.get("best_score"),
-                        "best_iteration": metadata.get("best_iteration"),
+                        "total_iterations": metadata["total_iterations"],
+                        "initial_score": metadata["initial_score"],
+                        "final_score": metadata["final_score"],
+                        "best_score": metadata["best_score"],
+                        "best_iteration": metadata["best_iteration"],
                     }
                 )
 
-    print(f"\n{'=' * 60}")
-    print("SUMMARY")
-    print(f"{'=' * 60}")
+    logger.info(f"{'=' * 60}")
+    logger.info("SUMMARY")
+    logger.info(f"{'=' * 60}")
     for r in all_results:
         initial = r["initial_score"]
         final = r["final_score"]
         best = r["best_score"]
-        print(
+        logger.info(
             f"{r['scenario_id']}: {initial:.0f} → {final:.0f} "
             f"(best: {best:.0f} @ iter {r['best_iteration']}) "
             f"[{r['total_iterations']} iterations]"

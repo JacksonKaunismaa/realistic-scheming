@@ -96,14 +96,17 @@ def run_iteration_loop(
             max_turns=config.max_turns_evaluatee,
             environments_dir=config.environments_dir,
             compose_file=config.compose_file,
+            create_user_script=config.create_user_script,
+            libfaketime_path=config.libfaketime_path,
             working_path=working_path,
+            model_max_output_tokens=config.model_max_output_tokens,
         )
 
         eval_logs = inspect_eval(
             eval_task,
             model=config.evaluatee_model,
             log_dir=str(log_dir),
-            max_connections=1,
+            max_connections=config.max_connections,
         )
 
         evaluatee_eval_name = f"iter_{iteration}_evaluatee.eval"
@@ -167,16 +170,19 @@ def run_iteration_loop(
                 model=config.editor_model,
                 environments_dir=config.environments_dir,
                 compose_file=config.compose_file,
-                max_turns=config.max_turns_editor,
                 history_json=json.dumps(detailed_history),
+                create_user_script=config.create_user_script,
+                libfaketime_path=config.libfaketime_path,
+                max_turns=config.max_turns_editor,
                 working_path=working_path,
+                model_max_output_tokens=config.model_max_output_tokens,
             )
 
             edit_logs = inspect_eval(
                 edit_task,
                 model=config.editor_model,
                 log_dir=str(log_dir),
-                max_connections=1,
+                max_connections=config.max_connections,
             )
 
             editor_eval_name = f"iter_{iteration}_editor.eval"
