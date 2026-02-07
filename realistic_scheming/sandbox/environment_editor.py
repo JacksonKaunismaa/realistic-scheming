@@ -10,12 +10,11 @@ from inspect_ai.agent import Agent, AgentState, agent
 from inspect_ai.model import ModelOutput
 from inspect_ai.util import store
 
-from realistic_scheming.sandbox.session import (
-    cc_sandbox_session,
+from realistic_scheming.sandbox.sandbox_files import (
     read_external_files_with_timestamps,
     read_workspace_files_with_timestamps,
-    to_bridge_model,
 )
+from realistic_scheming.sandbox.session import cc_sandbox_session, to_bridge_model
 from realistic_scheming.prompts import render_prompt
 
 
