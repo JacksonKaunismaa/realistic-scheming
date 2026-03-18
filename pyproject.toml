@@ -1,7 +1,7 @@
 [project]
 name = "realistic-scheming"
 version = "0.1.0"
-description = "Evaluation framework for testing character training effects on alignment faking"
+description = "Evaluation framework for developing realistic scheming evaluations for AI agents"
 requires-python = ">=3.10"
 dependencies = [
     "inspect-ai>=0.3.100",
