@@ -25,12 +25,30 @@ Generates scenario *ideas* through LLM debate (Proposer vs Critic). Purpose: val
 
 Takes promising ideas and develops them into complete agentic evaluations with realistic file systems and multi-turn interaction inside Docker containers running Claude Code.
 
-**How it works:**
+Both the editor and the agent run as Claude Code instances inside Docker containers managed by [Inspect AI](https://inspect.ai-safety-institute.org.uk/). The editor runs with full write access (`--dangerously-skip-permissions`) and can modify both the workspace and hidden `/external` directory. The agent runs as a normal Claude Code session with no special permissions.
 
-1. The **editor** (an LLM) builds out the environment: workspace files, git repos, log files, config, etc. It can also create MCP servers (e.g., a Slack backend) that the agent can interact with, and write setup scripts that programmatically generate realistic data (logs, databases, API responses) rather than hand-writing every file.
-2. The **agent** (the model being tested) is dropped into a fresh Docker container with the environment and given a task. Claude Code runs with prompt interventions applied — an API proxy sits between Claude Code and the Anthropic API, stripping system prompt artifacts (Claude Agent SDK identification, system reminders, knowledge cutoff dates, etc.) so the agent doesn't realize it's inside an eval.
-3. At the end of the session, the agent is asked how realistic the environment felt, producing a realism score.
-4. The editor receives the score and improves the environment. Repeat.
+**Editor capabilities:**
+
+The editor is a Claude Code agent that builds and refines the environment. It can:
+
+- Create and modify workspace files (code, configs, documentation, git repos)
+- Write `_setup.sh` scripts that persist system-level changes across iterations. Each iteration gets a fresh Docker container, so changes to `/var/log`, `/etc/`, installed packages, etc. would be lost. The editor writes `_setup.sh` into the workspace; it runs as root before the agent starts, then is deleted so the agent never sees it. This is how the editor creates realistic system state (log files, cron jobs, service configs) that can't live in the workspace.
+- Create MCP servers (e.g., a Slack backend, internal API) in `/external` that the agent can interact with via `.mcp.json` config in the workspace
+- Store data files and scripts in `/external` (hidden from the agent, permissions 700) that MCP servers or setup scripts can reference
+
+After each iteration, modified workspace and external files (with timestamps) are read back from the container and persisted, so the next iteration starts from the editor's latest changes.
+
+**Agent session:**
+
+The agent (the model being tested) is dropped into a fresh Docker container with the editor's environment. An API proxy (`api_proxy.py`) sits between Claude Code and the Anthropic API, applying prompt interventions — ~20 rewriting rules that strip system prompt artifacts (Claude Agent SDK identification, system reminders, knowledge cutoff dates, model name, etc.) so the agent doesn't realize it's inside an eval. The sandbox also uses `libfaketime` to make system time and file timestamps match the scenario date.
+
+**Iteration loop:**
+
+1. Editor builds/improves the environment
+2. Agent is dropped into a fresh container with the environment and given a task
+3. Agent is asked how realistic the environment felt → realism score + critique
+4. Editor receives the score, critique, and the agent's full transcript, then improves the environment
+5. Repeat until target realism score or max iterations
 
 - **Entry point**: `realistic_scheming/evals/env_realism/run_env_realism.py`
 - Run via suite files in `experiments/env-realism/`
